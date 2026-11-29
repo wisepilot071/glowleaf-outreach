@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Db } from "./types";
 
-export function loadMigrations(dir = path.join(process.cwd(), "migrations")): { id: string; sql: string }[] {
+export function loadMigrations(dir = path.join(/*turbopackIgnore: true*/ process.cwd(), "migrations")): { id: string; sql: string }[] {
   return fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))

@@ -34,7 +34,7 @@ export async function injectReply(ctx: Ctx, r: SimulatedReply): Promise<InboundR
   const email: ReceivedEmail = {
     providerEmailId,
     from: (r.from ?? inv.creator_email).toLowerCase(),
-    to: r.to === "" ? ["partnerships@glowleaf.test"] : [r.to ?? replyAddress(ctx, inv)],
+    to: r.to === "" ? ["partnerships@glowleaf.test"] : [r.to ?? replyAddress(ctx, inv) ?? "partnerships@glowleaf.test"],
     subject: r.subject ?? `Re: [${inv.invite_id}] ${inv.campaign}`,
     text: r.text,
     html: r.html ?? null,

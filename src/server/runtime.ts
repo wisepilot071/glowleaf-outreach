@@ -32,7 +32,8 @@ export function configFromEnv(): AppConfig {
   return {
     ...DEFAULT_CONFIG,
     mailFrom: process.env.MAIL_FROM || DEFAULT_CONFIG.mailFrom,
-    inboundDomain: process.env.INBOUND_DOMAIN || DEFAULT_CONFIG.inboundDomain,
+    // Without a configured receiving domain, live mail carries no Reply-To rather than an unroutable one.
+    inboundDomain: process.env.INBOUND_DOMAIN || (mailMode() === "resend" ? "" : DEFAULT_CONFIG.inboundDomain),
     reminderAfterMin: num(process.env.REMINDER_AFTER_MINUTES, DEFAULT_CONFIG.reminderAfterMin),
     cutoffAfterMin: num(process.env.CUTOFF_AFTER_MINUTES, DEFAULT_CONFIG.cutoffAfterMin),
     reportDeadlineMin: num(process.env.REPORT_DEADLINE_MINUTES, DEFAULT_CONFIG.reportDeadlineMin),

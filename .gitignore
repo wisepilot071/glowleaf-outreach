@@ -11,3 +11,6 @@ playwright-report
 test-results
 fixtures/private
 *.local.*
+
+.vercel
+.env*

@@ -188,7 +188,8 @@ export async function logEvent(q: Queryable, at: Date, runId: string | null, inv
   await q.query("insert into events (run_id, invitation_id, at, type, detail) values ($1, $2, $3, $4, $5)", [runId, invitationId, at, type, detail]);
 }
 
-export function replyAddress(ctx: Ctx, inv: Pick<InvitationRow, "reply_token">): string {
+export function replyAddress(ctx: Ctx, inv: Pick<InvitationRow, "reply_token">): string | null {
+  if (!ctx.config.inboundDomain) return null;
   return `reply+${inv.reply_token}@${ctx.config.inboundDomain}`;
 }
 
