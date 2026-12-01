@@ -189,12 +189,26 @@ export interface RunSummary {
   escalated: number;
   open: number;
   emailsSent: number;
+  /** Distinct campaign names in workbook order. */
+  campaigns: string[];
+  /** Distinct creators invited. */
+  creators: number;
+  /** Sum of confirmed fees (paise). */
+  committedPaise: number;
+  /** Sum of approved maximums across all invitations (paise). */
+  maxBudgetPaise: number;
+  deadlineAt: string;
+  completedAt: string | null;
 }
 
 export async function listRuns(ctx: Ctx, limit = 30): Promise<RunSummary[]> {
   const r = await ctx.db.query<Record<string, unknown>>(
-    `select r.access_token, r.file_name, r.received_at, r.status,
+    `select r.access_token, r.file_name, r.received_at, r.status, r.deadline_at, r.completed_at,
             (select json_agg(i.state) from invitations i where i.run_id = r.id) as states,
+            (select json_agg(c.campaign order by c.first) from (select campaign, min(position) as first from invitations where run_id = r.id group by campaign) c) as campaigns,
+            (select count(distinct lower(i.creator_email))::int from invitations i where i.run_id = r.id) as creators,
+            (select coalesce(sum(i.accepted_fee_paise) filter (where i.state = 'CONFIRMED'), 0)::bigint from invitations i where i.run_id = r.id) as committed,
+            (select coalesce(sum(i.max_fee_paise), 0)::bigint from invitations i where i.run_id = r.id) as max_budget,
             (select count(*)::int from messages m where m.run_id = r.id and m.direction = 'OUT' and m.audience = 'CREATOR' and m.status = 'SENT') as sent
        from runs r
       order by r.received_at desc
@@ -216,6 +230,12 @@ export async function listRuns(ctx: Ctx, limit = 30): Promise<RunSummary[]> {
       escalated: count("ESCALATED"),
       open: states.filter((v: string) => !isTerminal(v)).length,
       emailsSent: Number(x.sent ?? 0),
+      campaigns: (typeof x.campaigns === "string" ? JSON.parse(x.campaigns) : (x.campaigns as string[] | null)) ?? [],
+      creators: Number(x.creators ?? 0),
+      committedPaise: Number(x.committed ?? 0),
+      maxBudgetPaise: Number(x.max_budget ?? 0),
+      deadlineAt: new Date(x.deadline_at as string).toISOString(),
+      completedAt: x.completed_at ? new Date(x.completed_at as string).toISOString() : null,
     };
   });
 }

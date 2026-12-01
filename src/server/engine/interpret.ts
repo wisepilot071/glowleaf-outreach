@@ -126,7 +126,7 @@ const RE = {
   taxExtra: /^\s*(?:k\b)?\s*(?:\/-\s*)?(?:\+|plus|excl(?:uding|usive of)?\.?)\s*(?:gst|tax|taxes)\b/i,
   prior: /\b(?:usually|normally|typically|generally|my usual|usual rate|last (?:campaign|time|brand|collab)|previous(?:ly)?|in the past|other brands? (?:pay|paid|give)|charged|used to charge|market rate)\b[^.?!,]{0,30}$/i,
   otherOffer: /\b(?:another brand|other brand|someone else|competitor|got (?:an )?offer|offered me|is offering me|are offering me|they(?:'re| are) paying|pays me)\b/i,
-  offerRefBefore: /\b(?:your|you(?:'ve| have)? offered|the offered|offer of|offered)\s*(?:fee\s*(?:of)?\s*)?(?:₹|rs\.?|inr)?\s*$/i,
+  offerRefBefore: /\b(?:your|you(?:'ve| have)? offered|the offered|offer of|offered|(?:you(?:'re| are) |for )?offering)\s*(?:fee\s*(?:of)?\s*)?(?:₹|rs\.?|inr)?\s*$/i,
   offerRefAfter: /^\s*(?:k\b)?\s*(?:\/-\s*)?(?:offer|you (?:offered|mentioned|proposed))/i,
   negBefore: /\b(?:not|can't|cannot|can not|won't|wouldn't|couldn't|unable to|isn't|no to|too low for|below)\b[^.?!,]{0,30}$/i,
   negAfter: /^\s*(?:k\b)?\s*(?:\/-\s*)?(?:is|seems|feels|sounds)?\s*(?:a bit |too |quite |really |very )?(?:low|less|little|not enough|isn't enough|is not enough|doesn't work|does not work|won't work|will not work|doesn't cut it|is too low|not possible|isn't possible)\b/i,

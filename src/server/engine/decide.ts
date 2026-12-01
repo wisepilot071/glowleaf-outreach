@@ -42,6 +42,13 @@ export function decide(v: NegotiationView, o: Observation): Decision {
 
   const tricky = o.amounts.filter((a) => ["PER_UNIT", "DEPOSIT", "TAX_EXTRA", "RANGE"].includes(a.role));
   if (tricky.length) return unclear(`the amount is not a single total fee (${tricky.map((t) => t.text).join(", ")})`);
+  // Several fees that are all above the maximum leave nothing to clarify: none of them can be met,
+  // so answer the lowest one (the maximum counter, or a polite decline once the maximum was offered).
+  if (asks.length > 1 && asks.every((a) => a > v.maxFeePaise)) {
+    const lowest = Math.min(...asks);
+    if (!v.counterUsed) return negotiateTowardMax(v, lowest);
+    return { type: "POLITE_DECLINE", askedPaise: lowest, reason: "asked above the approved maximum after the maximum offer" };
+  }
   if (asks.length > 1) return unclear(`the reply mentions more than one fee (${o.amounts.filter((a) => a.role === "ASK").map((a) => a.text).join(", ")})`);
   if (o.decline) return unclear("the reply mixes refusal with other conditions");
   if (o.scopeChange) return unclear("the reply changes the deliverables or deadline");

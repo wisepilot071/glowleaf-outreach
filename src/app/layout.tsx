@@ -49,6 +49,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </span>
             </Link>
             <nav aria-label="Primary">
+              <Link href="/manager" className="nav-link">
+                Manager home
+              </Link>
               <Link href="/" className="nav-link">
                 New campaign
               </Link>

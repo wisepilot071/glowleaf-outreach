@@ -55,6 +55,9 @@ export default function CampaignHistory() {
           <p>Every roster you have uploaded, with live outcomes. Open one to read each conversation.</p>
         </div>
         <div className="history-actions">
+          <Link href="/manager" className="btn btn-ghost btn-small">
+            Manager home
+          </Link>
           <Link href="/studio" className="btn btn-ghost btn-small">
             Sent emails &amp; writing studio
           </Link>
