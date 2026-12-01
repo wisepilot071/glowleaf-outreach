@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCtx, testControlsEnabled } from "@/server/runtime";
+import { lastMailboxCheck } from "@/server/service/mailbox";
 import { getRunView } from "@/server/service/view";
 
 export const runtime = "nodejs";
@@ -12,5 +13,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const ctx = await getCtx();
   const view = await getRunView(ctx, token);
   if (!view) return NextResponse.json({ error: "No campaign run at this link." }, { status: 404, headers: HEADERS });
-  return NextResponse.json({ ...view, mailMode: ctx.transport.name, testControls: testControlsEnabled() }, { headers: HEADERS });
+  const polled = Boolean(ctx.transport.mailbox);
+  const last = polled ? await lastMailboxCheck(ctx) : null;
+  return NextResponse.json(
+    {
+      ...view,
+      mailMode: ctx.transport.name,
+      testControls: testControlsEnabled(),
+      inbox: { polled, lastCheck: last?.toISOString() ?? null, intervalMin: ctx.config.mailboxPollIntervalMin },
+    },
+    { headers: HEADERS },
+  );
 }

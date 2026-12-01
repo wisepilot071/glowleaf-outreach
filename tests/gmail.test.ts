@@ -146,6 +146,44 @@ class FakeGmail implements MailTransport {
   }
 }
 
+describe("hourly inbox check with checks before timeouts and a manual check", () => {
+  it("skips between hourly checks, but reads a waiting reply before the T+45 reminder", async () => {
+    const { pollMailbox } = await import("@/server/service/mailbox");
+    const { advanceTo } = await import("./helpers");
+    h = await harness({ mailboxPollIntervalMin: 60 });
+    const gm = new FakeGmail();
+    h.ctx.transport = gm;
+    h.ctx.config.inboundDomain = "";
+    const res = await upload(h, await buildRoster([{ id: "C001", name: "Riya Kapoor", email: "riya@creators.test", standard: 10000, max: 14000 }], [{ invite: "INV-001", creator: "C001" }]));
+    if (res.kind !== "created") throw new Error(res.kind);
+    const thread = gm.sent[0].threadId;
+
+    // Reply arrives at T+10; hourly checks mean nothing reads it at T+10..T+44.
+    await advanceTo(h, 10);
+    gm.deliver({ id: "r1", from: "riya@creators.test", text: "Can you do 12k?", threadRef: thread, subject: "Re: [INV-001] Glow Serum Launch" });
+    await advanceTo(h, 30);
+    await advanceTo(h, 44);
+    expect(gm.fetchedFull).toEqual([]);
+    expect((await state(h, res.accessToken, "INV-001")).state).toBe("AWAITING_FIRST_REPLY");
+
+    // At T+45 the reminder is due: the inbox is read first, so the creator gets the ₹12,000 offer, not a reminder.
+    await advanceTo(h, 45);
+    expect(gm.fetchedFull).toEqual(["r1"]);
+    const toRiya = gm.sent.filter((s) => s.to === "riya@creators.test").map((s) => s.text);
+    expect(toRiya.some((t) => t.includes("Just following up"))).toBe(false);
+    expect(toRiya.some((t) => t.includes("Glowleaf can offer ₹12,000"))).toBe(true);
+
+    // A manual check reads immediately, regardless of the interval.
+    gm.deliver({ id: "r2", from: "riya@creators.test", text: "Yes, deal.", threadRef: thread, subject: "Re: [INV-001] Glow Serum Launch" });
+    await advanceTo(h, 50);
+    expect(gm.fetchedFull).toEqual(["r1"]);
+    const manual = await pollMailbox(h.ctx, { force: true });
+    expect(manual).toMatchObject({ ran: true, reason: "manual", ingested: 1 });
+    await processDue(h.ctx);
+    expect((await state(h, res.accessToken, "INV-001")).state).toBe("CONFIRMED");
+  });
+});
+
 describe("Gmail mode end to end (fake mailbox, real engine and scheduler)", () => {
   it("sends in-thread, reads only roster mail, confirms from a reply, escalates a bounce, never stores personal mail", async () => {
     h = await harness();
@@ -153,6 +191,7 @@ describe("Gmail mode end to end (fake mailbox, real engine and scheduler)", () =
     h.ctx.transport = gm;
     h.ctx.config.inboundDomain = "";
     h.ctx.config.mailFrom = "Glowleaf Partnerships <owner@brand.test>";
+    h.ctx.config.mailboxPollIntervalMin = 0; // read the inbox on every pass in this test
     const res = await upload(
       h,
       await buildRoster(

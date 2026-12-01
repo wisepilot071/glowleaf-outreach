@@ -12,6 +12,10 @@ The Vercel team `sagar-1d03` is on the Hobby plan, whose cron runs at most once 
 
 `/api/cron/tick` accepts either bearer (timing-safe compare; DB token cached 60 s per instance).
 
+## Polled mailbox (Gmail mode)
+
+`pollMailbox` runs at the start of every pass but only reads the inbox when: the last check is older than `mailboxPollIntervalMin` (default 60, env `MAILBOX_CHECK_MINUTES`); a REMINDER or CUTOFF action is due (so a waiting reply is always read before a timeout is applied); or it is forced by **Check for replies now** (`POST /api/runs/<token>/check`, one per 20 s). The last check time is `app_settings.mailbox_last_poll`. Test: `tests/gmail.test.ts` "hourly inbox check…".
+
 ## The scheduler token
 
 Generated **inside Postgres** by `migrations/003_scheduler_token.sql` (`gen_random_uuid()` × 2, 64 hex chars), never printed or copied. The Neon function reads it through its injected `DATABASE_URL` over Neon's HTTP SQL endpoint (no npm dependencies), then calls the tick endpoint. To rotate: `update app_settings set value = replace(gen_random_uuid()::text || gen_random_uuid()::text,'-','') where key = 'scheduler_token';` (instances pick it up within 60 s).

@@ -4,7 +4,11 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvitationView, RunView, ThreadEntry } from "@/server/service/view";
 
-type Data = RunView & { mailMode: "gmail" | "resend" | "test"; testControls: boolean };
+type Data = RunView & {
+  mailMode: "gmail" | "resend" | "test";
+  testControls: boolean;
+  inbox?: { polled: boolean; lastCheck: string | null; intervalMin: number };
+};
 
 const IST_TIME = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 const IST_FULL = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -145,6 +149,48 @@ function Row({ inv, flash }: { inv: InvitationView; flash: boolean }) {
         </tr>
       )}
     </Fragment>
+  );
+}
+
+function CheckNow({ data, token, onDone }: { data: Data; token: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function run() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(token)}/check`, { method: "POST" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) setMsg(j.error ?? "Could not check right now.");
+      else if (j.error) setMsg(`Inbox check failed: ${j.error}`);
+      else {
+        const parts = [
+          j.newReplies ? `${j.newReplies} new repl${j.newReplies === 1 ? "y" : "ies"} read` : "no new replies",
+          j.bounces ? `${j.bounces} bounce${j.bounces === 1 ? "" : "s"}` : null,
+          j.sent ? `${j.sent} email${j.sent === 1 ? "" : "s"} sent` : null,
+        ].filter(Boolean);
+        setMsg(`Checked at ${IST_TIME.format(new Date(j.checkedAt))}: ${parts.join(", ")}.`);
+      }
+    } catch {
+      setMsg("Could not reach the server.");
+    } finally {
+      setBusy(false);
+      onDone();
+    }
+  }
+  const inbox = data.inbox;
+  const auto = inbox?.polled
+    ? `Inbox checked automatically every ${inbox.intervalMin} min and before each reminder or cutoff${inbox.lastCheck ? ` · last check ${IST_TIME.format(new Date(inbox.lastCheck))}` : ""}.`
+    : "Replies are processed as they arrive.";
+  return (
+    <div className="row-gap section" style={{ marginTop: 14 }}>
+      <button type="button" className="btn btn-quiet btn-small" onClick={run} disabled={busy} aria-describedby="check-help">
+        {busy ? "Checking inbox…" : "Check for replies now"}
+      </button>
+      <span id="check-help" className="muted small" role="status">
+        {msg ?? auto}
+      </span>
+    </div>
   );
 }
 
@@ -318,6 +364,8 @@ export default function RunDashboard({ token }: { token: string }) {
           {error}
         </div>
       )}
+
+      {data.scope === "run" && data.status !== "COMPLETE" && <CheckNow data={data} token={token} onDone={load} />}
 
       <div className="stats">
         <div className="surface stat">

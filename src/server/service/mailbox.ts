@@ -4,6 +4,10 @@ import { applyDeliveryEvent } from "./outbox";
 import { logEvent } from "./store";
 
 export interface PollReport {
+  /** "skipped" when the hourly interval has not elapsed and nothing time-based is due. */
+  ran: boolean;
+  reason: "manual" | "interval" | "timeout-due" | "first" | "skipped" | "no-mailbox";
+  checkedAt: string | null;
   listed: number;
   ingested: number;
   bounces: number;
@@ -13,17 +17,44 @@ export interface PollReport {
 
 const BOUNCE_SENDER = /^(?:mailer-daemon|postmaster)@/i;
 
+const LAST_POLL_KEY = "mailbox_last_poll";
+
+export async function lastMailboxCheck(ctx: Ctx): Promise<Date | null> {
+  const r = await ctx.db.query<{ value: string }>("select value from app_settings where key = $1", [LAST_POLL_KEY]);
+  return r.rows[0] ? new Date(r.rows[0].value) : null;
+}
+
+/**
+ * Decides whether the inbox should be read now: on a manual request, when the
+ * interval (default 60 min) has elapsed, or when a reminder/cutoff is due, so a
+ * timeout is never applied to a creator whose reply is waiting unread.
+ */
+async function shouldPoll(ctx: Ctx, force: boolean): Promise<PollReport["reason"]> {
+  if (force) return "manual";
+  const last = await lastMailboxCheck(ctx);
+  if (!last) return "first";
+  const now = ctx.clock.now();
+  if (now.getTime() - last.getTime() >= ctx.config.mailboxPollIntervalMin * 60_000) return "interval";
+  const due = await ctx.db.query("select 1 from scheduled_actions where status = 'PENDING' and due_at <= $1 limit 1", [now]);
+  return due.rows.length ? "timeout-due" : "skipped";
+}
+
 /**
  * Reads new inbox mail for providers without webhooks (Gmail). Privacy rule:
  * only messages in a known invitation thread or from an address on a roster are
  * fetched and stored; everything else in the mailbox is skipped after a metadata
  * look and only its id is remembered.
  */
-export async function pollMailbox(ctx: Ctx): Promise<PollReport> {
+export async function pollMailbox(ctx: Ctx, opts: { force?: boolean } = {}): Promise<PollReport> {
   const mb = ctx.transport.mailbox;
-  const report: PollReport = { listed: 0, ingested: 0, bounces: 0, ignored: 0 };
+  const report: PollReport = { ran: false, reason: "no-mailbox", checkedAt: null, listed: 0, ingested: 0, bounces: 0, ignored: 0 };
   if (!mb) return report;
+  report.reason = await shouldPoll(ctx, Boolean(opts.force));
+  if (report.reason === "skipped") return report;
+  report.ran = true;
   const now = ctx.clock.now();
+  report.checkedAt = now.toISOString();
+  await ctx.db.query("insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value", [LAST_POLL_KEY, now.toISOString()]);
   try {
     const ids = await mb.listInboxIds();
     report.listed = ids.length;

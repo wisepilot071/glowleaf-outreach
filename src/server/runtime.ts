@@ -52,6 +52,7 @@ export function configFromEnv(): AppConfig {
     reminderAfterMin: num(process.env.REMINDER_AFTER_MINUTES, DEFAULT_CONFIG.reminderAfterMin),
     cutoffAfterMin: num(process.env.CUTOFF_AFTER_MINUTES, DEFAULT_CONFIG.cutoffAfterMin),
     reportDeadlineMin: num(process.env.REPORT_DEADLINE_MINUTES, DEFAULT_CONFIG.reportDeadlineMin),
+    mailboxPollIntervalMin: num(process.env.MAILBOX_CHECK_MINUTES, DEFAULT_CONFIG.mailboxPollIntervalMin),
     signature: { brandName: process.env.BRAND_NAME || DEFAULT_SIGNATURE.brandName, signOff: process.env.SIGN_OFF || DEFAULT_SIGNATURE.signOff },
     appBaseUrl: process.env.APP_BASE_URL || null,
     allowedRecipients: allowed.length ? allowed : null,

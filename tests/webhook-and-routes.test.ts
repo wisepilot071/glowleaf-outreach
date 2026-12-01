@@ -122,6 +122,19 @@ describe("scheduler and test-control routes", () => {
     expect((await POST(new Request("http://localhost/api/test/reply", { method: "POST", body }))).status).toBe(404);
   });
 
+  it("the manual 'check for replies now' endpoint needs a run link and is rate-limited", async () => {
+    const res = await upload(h, await buildRoster([{ id: "C001", name: "Riya Kapoor", email: "riya@creators.test", standard: 10000, max: 14000 }], [{ invite: "INV-001", creator: "C001" }]));
+    if (res.kind !== "created") throw new Error(res.kind);
+    const { POST } = await import("@/app/api/runs/[token]/check/route");
+    const call = (token: string) => POST(new Request("http://localhost/api/runs/x/check", { method: "POST" }), { params: Promise.resolve({ token }) });
+    expect((await call("abcdefghijklmnopqrstuvwxyz012345")).status).toBe(404);
+    const first = await call(res.accessToken);
+    expect(first.status).toBe(200);
+    // The roster was created on the harness clock (days ago), so the real-clock pass also runs the overdue cutoff.
+    expect(await first.json()).toMatchObject({ newReplies: 0, changed: ["INV-001"] });
+    expect((await call(res.accessToken)).status).toBe(429);
+  });
+
   it("the run API returns 404 for unknown links and never lists runs", async () => {
     const { GET } = await import("@/app/api/runs/[token]/route");
     const r = await GET(new Request("http://localhost/api/runs/abc"), { params: Promise.resolve({ token: "abcdefghijklmnopqrstuvwxyz012345" }) });

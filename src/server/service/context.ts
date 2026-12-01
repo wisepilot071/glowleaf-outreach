@@ -19,6 +19,8 @@ export interface AppConfig {
   maxCreatorEmailsPerInvitation: number;
   duplicateWindowMin: number;
   maxSendAttempts: number;
+  /** Automatic inbox check interval for polled mailboxes (Gmail). Reminders/cutoffs always check first. */
+  mailboxPollIntervalMin: number;
 }
 
 export interface Ctx {
@@ -41,4 +43,5 @@ export const DEFAULT_CONFIG: AppConfig = {
   maxCreatorEmailsPerInvitation: 8,
   duplicateWindowMin: 30,
   maxSendAttempts: 6,
+  mailboxPollIntervalMin: 60,
 };
