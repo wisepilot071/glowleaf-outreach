@@ -71,6 +71,40 @@ describe("required acceptance examples (case brief)", () => {
   });
 });
 
+describe("regression: real replies from the live LIVE-002 test (2026-12-01)", () => {
+  // Exact text as received through Resend (Gmail, hard-wrapped at ~76 columns, quoted history below).
+  const proposal =
+    "Hi Glowleaf Partnerships,\n\nThank you for reaching out about the Glow Serum Launch.\n\nI would be happy to collaborate on this campaign. However, considering the\ndeliverable of 1 Reel and 2 Stories, I would like to propose a fee of\n₹12,000 for the work.\n\nPlease let me know if this works for you so we can move forward.\n\nBest regards,\nSagar\n\n\nOn Tue, Dec 1, 2026 at 10:51 AM Glowleaf Partnerships <onboarding@resend.dev>\nwrote:\n\n> Hi Live,\n> Glowleaf would love to work with you on Glow Serum Launch. The fee is ₹10,000\n> Can you confirm that you're happy to take this on for ₹10,000?\n";
+  const acceptance =
+    "Hi Glowleaf Partnerships,\n\nThank you for agreeing to the revised rate of ₹12,000. Yes, I am happy to\ntake this on for 1 Reel and 2 Stories to be posted by 15 December 2026.\n\nPlease let me know the next steps to get started.\n\nBest regards,\nSagar Choudhary\n\n\nOn Tue, Dec 1, 2026 at 10:54 AM Glowleaf Partnerships <onboarding@resend.dev>\nwrote:\n\n> Hi Live,\n>\n> Thanks for getting back to us. Glowleaf can offer ₹12,000 for 1 Reel and 2\n> Stories, to be posted by 15 December 2026.\n>\n> Can you confirm that you're happy to take this on for ₹12,000? A simple\n> yes is enough.\n";
+
+  it("a proposal of ₹12,000 against a ₹10,000 offer → offer ₹12,000 (no confirmation yet)", () => {
+    const { o, d } = decideText(proposal);
+    expect(o.amounts.map((a) => [a.paise, a.role])).toEqual([[R(12000), "ASK"]]);
+    expect(d).toMatchObject({ type: "OFFER", feePaise: R(12000) });
+  });
+
+  it("'Thank you for agreeing to the revised rate of ₹12,000. Yes, I am happy to take this on…' → CONFIRMED ₹12,000", () => {
+    const offered = { state: "AWAITING_OFFER_ACCEPTANCE" as InvitationState, currentOfferPaise: R(12000), creatorReplied: true };
+    const { o, d } = decideText(acceptance, offered);
+    expect(o.amounts.map((a) => [a.paise, a.role])).toEqual([[R(12000), "OFFER_REF"]]);
+    expect(o.commitment).toBe(true);
+    expect(d).toMatchObject({ type: "CONFIRM", feePaise: R(12000), basis: "ACCEPTED_OFFER" });
+  });
+
+  it("hard-wrapped lines are joined only mid-sentence", async () => {
+    const { unwrapLines } = await import("@/server/engine/interpret");
+    expect(unwrapLines("I am happy to\ntake this on for\n₹12,000.\nThanks")).toBe("I am happy to take this on for ₹12,000.\nThanks");
+    expect(unwrapLines("Yes\nCan you also share the brief?")).toBe("Yes\nCan you also share the brief?");
+  });
+
+  it("a different amount in an affirmative reply is still an ask, and a negated offer amount is still rejected", () => {
+    const offered = { state: "AWAITING_OFFER_ACCEPTANCE" as InvitationState, currentOfferPaise: R(12000) };
+    expect(decideText("Yes, happy to work together. I'd need ₹13,000 though.", offered).d).toMatchObject({ type: "OFFER", feePaise: R(13000) });
+    expect(decideText("Thanks for the reply. ₹12,000 doesn't work for me, sorry.", offered).d.type).not.toBe("CONFIRM");
+  });
+});
+
 describe("money boundaries", () => {
   it("below cap, exactly at cap, and one rupee over", () => {
     expect(decideText("Can you do 12k?").d).toMatchObject({ type: "OFFER", feePaise: R(12000) });

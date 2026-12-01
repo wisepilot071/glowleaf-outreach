@@ -197,8 +197,18 @@ function hasAffirmative(sentence: string): boolean {
 
 // ---------------------------------------------------------------- main
 
+/**
+ * Mail clients hard-wrap plain text at ~72–78 columns ("I am happy to\ntake this on").
+ * Join a line to the next when the line does not end a sentence and the next line
+ * continues it (starts lowercase, with a digit or a currency sign). Paragraph breaks
+ * and short list-like lines ("Yes" / "Riya") are kept.
+ */
+export function unwrapLines(text: string): string {
+  return text.replace(/([^\n.!?:;])\n(?=[ \t]*[a-z0-9₹(])/g, "$1 ");
+}
+
 export function readReply(input: InboundContent, ctx: InterpretContext): Observation {
-  const authored = norm(extractAuthoredText(input.text, input.html));
+  const authored = unwrapLines(norm(extractAuthoredText(input.text, input.html)));
   const notes: string[] = [];
   const obs: Observation = {
     source: "rules",
@@ -259,7 +269,10 @@ export function readReply(input: InboundContent, ctx: InterpretContext): Observa
   obs.amounts = [
     ...raw.map((a) => {
       const sentence = sentenceOf(a);
-      const role = classify(authored, sentence, a, false, ctx, hasAffirmative(sentence) && !isQuestion(sentence));
+      // An amount equal to Glowleaf's current offer refers to that offer when the reply says yes
+      // anywhere ("Thank you for agreeing to the revised rate of ₹12,000. Yes, I am happy to…"),
+      // unless it sits in a question; negation is still detected first inside classify().
+      const role = classify(authored, sentence, a, false, ctx, (hasAffirmative(sentence) || affirmSentences.length > 0) && !isQuestion(sentence));
       return { paise: a.paise, text: a.text, role, inQuestion: isQuestion(sentence), sentence };
     }),
     ...ranges.map((a) => ({ paise: a.paise, text: a.text, role: "RANGE" as const, inQuestion: isQuestion(sentenceOf(a)), sentence: sentenceOf(a) })),

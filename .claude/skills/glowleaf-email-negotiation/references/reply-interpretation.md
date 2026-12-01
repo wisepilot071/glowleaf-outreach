@@ -4,7 +4,8 @@
 
 | Field | Meaning | How it is derived (rules interpreter) |
 |---|---|---|
-| `authoredText` | Newly written text only | `extractAuthoredText` (quotes, signatures, sign-offs, HTML removed) |
+| `authoredText` | Newly written text only | `extractAuthoredText` (quotes, signatures, sign-offs, HTML removed), then `unwrapLines` joins hard-wrapped lines mid-sentence ("happy to
+take this on") |
 | `autoReply` | Automated message | headers (`Auto-Submitted`, `X-Autoreply`, `Precedence`), OOO subject/body |
 | `optOut` | Wants no further email | "stop emailing", "unsubscribe", "don't contact me", "remove me", bare "STOP" |
 | `rights[]` | `{topic: EXCLUSIVITY \| AD_USAGE, quote}` | exclusivity/non-compete phrases; paid ads, whitelisting, boosting, spark ads, reuse in ads/marketing, perpetual/usage rights |
@@ -32,7 +33,7 @@ Not money: follower/view/subscriber counts (`50k followers`), deliverable counts
 | Role | Trigger | Decision effect |
 |---|---|---|
 | `ASK` | default for a money amount | candidate fee (one only) |
-| `OFFER_REF` | "your ₹10,000", "the ₹10,000 you offered", or equals current offer inside an affirmative sentence | supports acceptance of current offer |
+| `OFFER_REF` | "your ₹10,000", "the ₹10,000 you offered", or equals the current offer, is not in a question, and the reply says yes in any sentence ("Thank you for agreeing to the revised rate of ₹12,000. Yes, I am happy to…") | supports acceptance of current offer |
 | `REJECTED_REF` | negation before/after | `negatesOffer` |
 | `PRIOR` | "usually charge", "my usual rate", "last campaign", "previously" (close before the amount) | ignored |
 | `OTHER_OFFER` | "another brand offered", "someone else is paying" | ignored |
@@ -42,6 +43,8 @@ Not money: follower/view/subscriber counts (`50k followers`), deliverable counts
 | `RANGE` | "12-15k", "₹12,000 to ₹15,000", "12k or 15k" | unclear |
 
 Two or more distinct `ASK` amounts → unclear (never pick one).
+
+Live regression (2026-12-01): Gmail replies are hard-wrapped and often restate the offer in a separate sentence; both cases are covered by `tests/slice3-money-language.test.ts` "regression: real replies from the live LIVE-002 test".
 
 ## Evidence discipline
 
