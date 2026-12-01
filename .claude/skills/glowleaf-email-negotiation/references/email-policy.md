@@ -6,7 +6,7 @@ All templates live in `src/server/engine/render.ts`. Placeholders: `{first}` = f
 Thanks,
 Glowleaf Partnerships
 
-If you'd prefer not to hear from Glowleaf about collaborations, reply "stop" and we won't email you again.
+P.S. If this one isn't for you, just reply "stop" and we won't email you again.
 ```
 (`BRAND_NAME` / `SIGN_OFF` env vars change the brand and sign-off.)
 

@@ -31,7 +31,7 @@ export interface Signature {
 export const DEFAULT_SIGNATURE: Signature = { brandName: "Glowleaf", signOff: "Glowleaf Partnerships" };
 
 function footer(sig: Signature): string {
-  return `Warm regards,\n${sig.signOff}\n\nIf you'd prefer not to hear from ${sig.brandName} about collaborations, reply "stop" and we won't email you again.`;
+  return `Warm regards,\n${sig.signOff}\n\nP.S. If this one isn't for you, just reply "stop" and we won't email you again.`;
 }
 
 /** One low-friction next step: the reply that closes the deal. */

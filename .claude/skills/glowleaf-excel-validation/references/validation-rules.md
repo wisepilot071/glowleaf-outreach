@@ -44,3 +44,9 @@ Every rule produces a `ValidationIssue { sheet, row, field, message, correction,
 - Errors are always returned to the uploading browser.
 - Manager addresses from Invitations rows that pass the email check are "reliable"; each gets one `VALIDATION_NOTICE` (subject `Roster upload needs corrections: <filename>`) listing every problem and fix, stating that no creator was contacted. If no reliable address exists, nothing is emailed.
 - Creator outreach for an invalid workbook: **zero** messages, **zero** scheduled actions, **zero** runs.
+
+## Repeated entries (owner decision 2026-12-01)
+
+- Invitations: the same `creator_id` invited to the same `campaign` twice (case and spacing ignored) → `Invitations, row N — creator C002 is invited to "fashwash Launch" twice (already on row 3 as INV-002)`; Fix: "Keep one invitation per creator per campaign: delete this row, or merge its deliverables and deadline into row 3." The same creator in a different campaign is allowed.
+- Creators: the same email (case ignored) under two creator IDs → `Creators, row N — email … is repeated: it is already used by creator C002 on row 3`.
+- Both block the whole upload like every other error (tests: slice2 "repeated entries…").

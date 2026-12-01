@@ -34,6 +34,28 @@ describe("slice 2: whole-file validation (PDF failure cases)", () => {
     expect(errs[0].correction).toContain("Add a sheet named");
   });
 
+  it("repeated entries: the same creator twice in one campaign, or one email under two creator IDs (real upload of 2026-12-01)", async () => {
+    const wb = await buildRoster(
+      [C("C001"), C("C002", { email: "rinku@creators.test" }), C("C003", { email: "Rinku@Creators.test" })],
+      [
+        I(1, "C001", { campaign: "Glow Serum Launch" }),
+        I(2, "C002", { campaign: "fashwash Launch", deliverables: "3 Reel and 9 Stories" }),
+        I(3, "C002", { campaign: "fashwash  launch", deliverables: "2 REEL AND 9 STORIES" }),
+        I(4, "C002", { campaign: "Night Cream Drop" }),
+      ],
+    );
+    const errs = await expectRejected(
+      wb,
+      'Invitations, row 4 — creator C002 is invited to "fashwash  launch" twice (already on row 3 as INV-002)',
+      "Creators, row 4 — email Rinku@Creators.test is repeated: it is already used by creator C002 on row 3",
+    );
+    expect(errs.find((e) => e.row === 4 && e.sheet === "Invitations")?.correction).toBe(
+      "Keep one invitation per creator per campaign: delete this row, or merge its deliverables and deadline into row 3.",
+    );
+    // The same creator in a different campaign is allowed.
+    expect(errs.some((e) => e.sheet === "Invitations" && e.row === 5)).toBe(false);
+  });
+
   it("unknown creator ID, with the visible row number", async () => {
     const wb = await buildRoster([C("C001")], [I(1, "C001"), I(2, "C001"), I(3, "C009")]);
     await expectRejected(wb, "Invitations, row 4 — creator_id C009 does not exist in Creators.".replace(/\.$/, ""));
@@ -158,8 +180,8 @@ describe("slice 2: what valid workbooks may look like", () => {
     expect(byRow[7].message).toContain('"31-02-2026" is not a real calendar date');
     expect(byRow[8].message).toContain('"next friday" is not a date');
     expect(byRow[9]).toBeUndefined(); // 2026-12-20 is fine
-    // One bad deadline blocks the whole upload.
-    expect(r.errors.length).toBe(7);
+    // Every bad deadline is reported.
+    expect(r.errors.filter((e) => e.field === "post_deadline")).toHaveLength(7);
   });
 
   it("an Excel date cell shown as dd-mm-yyyy (the real upload of 2026-12-01) is caught, not silently accepted", async () => {

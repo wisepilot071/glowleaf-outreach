@@ -27,17 +27,22 @@ describe("token encryption", () => {
 });
 
 describe("MIME and body extraction", () => {
-  it("builds a plain-text message with threading headers and UTF-8 body", () => {
+  it("builds a text + HTML message (like mail written in Gmail) with threading headers and UTF-8 body", () => {
     const raw = buildMime(
-      { idempotencyKey: "k", from: "Glowleaf Partnerships <owner@brand.test>", to: "riya@creators.test", subject: "[INV-001] Glow Serum Launch", text: "Fee ₹10,000", headers: { "In-Reply-To": "<a@x>", References: "<a@x>" } },
+      { idempotencyKey: "k", from: "Glowleaf Partnerships <owner@brand.test>", to: "riya@creators.test", subject: "[INV-001] Glow Serum Launch", text: "Hi Riya,\n\nFee ₹10,000 <net>\nThanks", headers: { "In-Reply-To": "<a@x>", References: "<a@x>" } },
       "<glowleaf-1@brand.test>",
     );
     expect(raw).toContain("From: Glowleaf Partnerships <owner@brand.test>\r\n");
     expect(raw).toContain("Subject: [INV-001] Glow Serum Launch\r\n");
     expect(raw).toContain("Message-ID: <glowleaf-1@brand.test>\r\n");
     expect(raw).toContain("In-Reply-To: <a@x>\r\n");
-    const body = raw.split("\r\n\r\n")[1].replace(/\r\n/g, "");
-    expect(Buffer.from(body, "base64").toString("utf8")).toBe("Fee ₹10,000");
+    expect(raw).toMatch(/Content-Type: multipart\/alternative; boundary="glowleaf-[A-Za-z0-9]+"\r\n/);
+    const blocks = raw.split("\r\n\r\n");
+    const plain = Buffer.from(blocks[2].split("\r\n--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");
+    const html = Buffer.from(blocks[3].split("\r\n--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");
+    expect(plain).toBe("Hi Riya,\n\nFee ₹10,000 <net>\nThanks");
+    expect(html).toBe('<div dir="ltr"><p>Hi Riya,</p>\n<p>Fee ₹10,000 &lt;net&gt;<br>Thanks</p></div>');
+    expect(raw.trimEnd().endsWith("--")).toBe(true);
   });
   it("finds text/plain and text/html, skipping attachments", () => {
     const r = extractBodies({

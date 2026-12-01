@@ -1,3 +1,4 @@
+import { textToHtml } from "./gmail";
 import { bareAddress, headerValue, parseMessageIds, type MailTransport, type OutboundEmail, type ReceivedEmail, type SendResult } from "./transport";
 
 const API = "https://api.resend.com";
@@ -25,6 +26,7 @@ export class ResendTransport implements MailTransport {
           to: [email.to],
           subject: email.subject,
           text: email.text,
+          html: textToHtml(email.text),
           ...(email.replyTo ? { reply_to: email.replyTo } : {}),
           ...(email.headers && Object.keys(email.headers).length ? { headers: email.headers } : {}),
         }),

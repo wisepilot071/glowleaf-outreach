@@ -68,8 +68,30 @@ function encodeAddress(addr: string): string {
   return `${encodeHeader(m[1].replace(/^"|"$/g, ""))} <${m[2]}>`;
 }
 
-/** Plain-text RFC 5322 message, base64 body, CRLF line endings. */
+function escapeHtml(t: string): string {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** The same words as the plain text, as simple HTML paragraphs (what a person writing in Gmail produces). */
+export function textToHtml(text: string): string {
+  const paras = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("\n");
+  return `<div dir="ltr">${paras}</div>`;
+}
+
+function b64lines(s: string): string {
+  return Buffer.from(s, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
+}
+
+/**
+ * RFC 5322 message with a plain-text and an HTML version of the same words
+ * (multipart/alternative, like mail written in Gmail), base64 parts, CRLF line endings.
+ */
 export function buildMime(e: OutboundEmail, messageId: string): string {
+  const boundary = `glowleaf-${messageId.replace(/[^A-Za-z0-9]/g, "").slice(0, 40)}`;
   const headers = [
     `From: ${encodeAddress(e.from)}`,
     `To: ${e.to}`,
@@ -80,11 +102,11 @@ export function buildMime(e: OutboundEmail, messageId: string): string {
     ...(e.replyTo ? [`Reply-To: ${e.replyTo}`] : []),
     ...Object.entries(e.headers ?? {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
-  const body = Buffer.from(e.text, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
-  return `${headers.join("\r\n")}\r\n\r\n${body}\r\n`;
+  const part = (type: string, body: string) =>
+    [`--${boundary}`, `Content-Type: ${type}; charset="UTF-8"`, "Content-Transfer-Encoding: base64", "", b64lines(body)].join("\r\n");
+  return `${headers.join("\r\n")}\r\n\r\n${part("text/plain", e.text)}\r\n${part("text/html", textToHtml(e.text))}\r\n--${boundary}--\r\n`;
 }
 
 export interface GmailOptions {

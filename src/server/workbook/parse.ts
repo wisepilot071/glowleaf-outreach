@@ -324,6 +324,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Buffer): Promise<Parse
   interface CreatorRec { row: number; id: string; name: string; email: string; niche: string | null; standard: Paise | null; max: Paise | null }
   const creators = new Map<string, CreatorRec>();
   const dupCreator = new Set<string>();
+  const seenCreatorEmail = new Map<string, { row: number; id: string }>();
   if (creatorsData) {
     if (creatorsData.rows.length === 0) errors.push(issue(CREATORS_SHEET, null, null, "has no creator rows", "Add at least one creator below the header row."));
     for (const r of creatorsData.rows) {
@@ -339,6 +340,21 @@ export async function parseWorkbook(buffer: ArrayBuffer | Buffer): Promise<Parse
       if (!name) errors.push(issue(CREATORS_SHEET, r.row, "name", "name is empty", "Enter the creator's name."));
       if (!email) errors.push(issue(CREATORS_SHEET, r.row, "email", `creator ${id || "(no ID)"} has no email address`, "Enter the creator's email address."));
       else if (!isValidEmail(email)) errors.push(issue(CREATORS_SHEET, r.row, "email", `email "${email}" is not a valid email address`, "Enter a single address like name@example.com."));
+      else {
+        const key = email.toLowerCase();
+        const first = seenCreatorEmail.get(key);
+        if (first) {
+          errors.push(
+            issue(
+              CREATORS_SHEET,
+              r.row,
+              "email",
+              `email ${email} is repeated: it is already used by creator ${first.id} on row ${first.row}`,
+              `Each creator should appear once. If ${id || "this row"} is the same person as ${first.id}, delete this row and use ${first.id} in Invitations; otherwise correct the email address.`,
+            ),
+          );
+        } else seenCreatorEmail.set(key, { row: r.row, id: id || "(no ID)" });
+      }
 
       const fees: { standard: Paise | null; max: Paise | null } = { standard: null, max: null };
       for (const [field, key] of [["standard_fee", "standard"], ["max_fee", "max"]] as const) {
@@ -373,6 +389,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Buffer): Promise<Parse
   if (invitationsData) {
     if (invitationsData.rows.length === 0) errors.push(issue(INVITATIONS_SHEET, null, null, "has no invitation rows", "Add at least one invitation below the header row."));
     const seenInvite = new Map<string, number>();
+    const seenCreatorCampaign = new Map<string, { row: number; inviteId: string }>();
     const optionalCols = [...invitationsData.columns.keys()].filter((h) => h in OPTIONAL_INVITATION_HEADERS);
     for (const r of invitationsData.rows) {
       const txt = (f: string) => {
@@ -400,6 +417,17 @@ export async function parseWorkbook(buffer: ArrayBuffer | Buffer): Promise<Parse
       else if (!creators.get(creatorId)!.email) err("creator_id", `creator ${creatorId} has no email address in Creators (row ${creators.get(creatorId)!.row})`, "Add the creator's email address in the Creators sheet.");
 
       if (!campaign) err("campaign", "campaign is empty", "Enter the campaign name, e.g. Glow Serum Launch.");
+      else if (creatorId) {
+        const key = `${creatorId}\u0000${campaign.toLowerCase().replace(/\s+/g, " ")}`;
+        const first = seenCreatorCampaign.get(key);
+        if (first) {
+          err(
+            "creator_id",
+            `creator ${creatorId} is invited to "${campaign}" twice (already on row ${first.row} as ${first.inviteId || "an invitation"})`,
+            `Keep one invitation per creator per campaign: delete this row, or merge its deliverables and deadline into row ${first.row}.`,
+          );
+        } else seenCreatorCampaign.set(key, { row: r.row, inviteId });
+      }
       if (!deliverables) err("deliverables", "deliverables is empty", "Describe what the creator must post, e.g. 1 Reel and 2 Stories.");
       if (!manager) err("manager_email", `invitation ${inviteId || "(no ID)"} has no manager email`, "Enter the email address of the brand manager to report to.");
       else if (!isValidEmail(manager)) err("manager_email", `manager_email "${manager}" is not a valid email address`, "Enter a single address like manager@example.com.");
