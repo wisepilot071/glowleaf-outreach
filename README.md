@@ -8,13 +8,13 @@ Glowleaf (a Mumbai skincare brand) runs about four influencer campaigns a month,
 4. Requests for **exclusivity** or **reuse of content in ads** that the brief doesn't cover go to the manager as `ESCALATION [INV-xxx]`. Nothing is agreed or refused on her behalf.
 5. Within two hours of upload, sooner if everyone has answered, the manager gets one email titled `Creator outreach summary` with one line per invitation.
 
-Creators never visit a portal. The manager's only normal action is the upload.
+Creators never visit a portal. The manager's only normal action is the upload; **Manager home** (`/manager`) shows every uploaded campaign as a card with its creators, confirmations and committed spend.
 
 ## Quick start (local, no accounts needed)
 
 ```bash
 npm install
-npm test               # 77 automated tests (parser, rules, scheduler, reliability, webhook, full mixed run)
+npm test               # 153 automated tests (parser, rules, scheduler, reliability, webhook, full mixed run) — see TESTING.md
 npm run demo:mixed     # replays a 7-invitation branching campaign end to end and prints the result
 npm run dev            # http://localhost:3074
 ```
