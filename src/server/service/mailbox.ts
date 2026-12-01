@@ -27,7 +27,10 @@ export async function pollMailbox(ctx: Ctx): Promise<PollReport> {
   try {
     const ids = await mb.listInboxIds();
     report.listed = ids.length;
-    if (!ids.length) return report;
+    if (!ids.length) {
+      await ctx.db.query("update mail_accounts set last_poll_at = $1, last_error = null where id = 'gmail' and status = 'connected'", [now]);
+      return report;
+    }
     const seen = new Set(
       (await ctx.db.query<{ provider_msg_id: string }>("select provider_msg_id from mail_poll_seen where provider_msg_id = any($1::text[])", [ids])).rows.map((r) => r.provider_msg_id),
     );
