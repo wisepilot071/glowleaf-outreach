@@ -35,6 +35,7 @@ import {
   type MessageRow,
 } from "./store";
 import { finalizeRun } from "./finalize";
+import { currentStyle } from "./studio";
 
 export type InboundResult =
   | { status: "duplicate"; messageId: string }
@@ -231,7 +232,8 @@ async function applyDecision(
   now: Date,
 ): Promise<string[]> {
   const brief = briefOf(inv);
-  const sig = ctx.config.signature;
+  const style = await currentStyle(q, ctx);
+  const sig = style.sig;
   const thread = await threadHeaders(q, inv.id);
   // Include this message in the thread headers.
   const inReplyTo = msg.rfc_message_id ?? thread.inReplyTo;
@@ -255,6 +257,7 @@ async function applyDecision(
         references,
         offerPaise,
         capPaise: inv.max_fee_paise,
+        styleVersion: style.version,
       },
       now,
     );

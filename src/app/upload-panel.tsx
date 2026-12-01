@@ -25,6 +25,10 @@ function formatSize(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+const MAX_BYTES = 10 * 1024 * 1024;
+/** Requests above ~4.5 MB are refused by the host, so bigger files go up in 3 MB parts. */
+const PART_BYTES = 3 * 1024 * 1024;
+
 const IST = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
 
 export default function UploadPanel() {
@@ -51,11 +55,32 @@ export default function UploadPanel() {
     if (confirmNew) setKey(submissionKey);
     setBusy(true);
     setResult(null);
+    if (file.size > MAX_BYTES) {
+      setBusy(false);
+      setResult({ kind: "error", message: `That file is ${formatSize(file.size)}. The limit is 10 MB; upload the roster workbook only.` });
+      return;
+    }
     const body = new FormData();
-    body.set("file", file);
     body.set("submissionKey", submissionKey);
     if (confirmNew) body.set("confirmNew", "1");
     try {
+      if (file.size <= PART_BYTES) body.set("file", file);
+      else {
+        // Large workbook: send it in parts (each request stays under the hosting body limit), then submit.
+        const uploadKey = newKey();
+        const count = Math.ceil(file.size / PART_BYTES);
+        for (let i = 0; i < count; i++) {
+          const part = new FormData();
+          part.set("uploadKey", uploadKey);
+          part.set("index", String(i));
+          part.set("count", String(count));
+          part.set("part", file.slice(i * PART_BYTES, (i + 1) * PART_BYTES));
+          const r = await fetch("/api/upload/part", { method: "POST", body: part });
+          if (!r.ok) throw new Error("part");
+        }
+        body.set("uploadKey", uploadKey);
+        body.set("fileName", file.name);
+      }
       const res = await fetch("/api/upload", { method: "POST", body });
       const data = await res.json().catch(() => ({ kind: "error", message: "The server sent an unexpected response." }));
       if (data.kind === "created" || data.kind === "existing") {
@@ -82,7 +107,7 @@ export default function UploadPanel() {
         </a>
       </div>
       <p className="muted small" style={{ margin: "6px 0 16px" }}>
-        Excel <span className="mono">.xlsx</span>, up to 2 MB, with sheets <span className="sheet-chip">Creators</span>
+        Excel <span className="mono">.xlsx</span>, up to 10 MB, with sheets <span className="sheet-chip">Creators</span>
         <span className="sheet-chip">Invitations</span>
       </p>
 

@@ -1,4 +1,5 @@
 import { formatInr, formatPlain, type Paise } from "../money";
+import { DEFAULT_STYLE, fillPlaceholders, type CreatorEmailKind, type StyleSettings } from "./style";
 import type { Brief, FactualTopic, Outcome, RightsTopic } from "./types";
 
 export interface Rendered {
@@ -23,19 +24,40 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
 }
 
+/** Brand identity plus the editable house style from the Writing studio (see ./style.ts). */
 export interface Signature {
   brandName: string;
   signOff: string;
+  style?: StyleSettings;
 }
 
 export const DEFAULT_SIGNATURE: Signature = { brandName: "Glowleaf", signOff: "Glowleaf Partnerships" };
 
-function footer(sig: Signature): string {
-  return `Warm regards,\n${sig.signOff}\n\nP.S. If this one isn't for you, just reply "stop" and we won't email you again.`;
+function vars(b: Brief, sig: Signature) {
+  return { firstName: firstName(b.creatorName), campaign: b.campaign, brand: sig.brandName };
+}
+
+function greet(b: Brief, sig: Signature): string {
+  return fillPlaceholders(sig.style?.greeting || DEFAULT_STYLE.greeting, vars(b, sig));
 }
 
 /** One low-friction next step: the reply that closes the deal. */
-const EASY_YES = `A quick "yes" is all we need, and we'll confirm everything straight away.`;
+function nudge(b: Brief, sig: Signature): string {
+  return fillPlaceholders(sig.style?.closingNudge || DEFAULT_STYLE.closingNudge, vars(b, sig));
+}
+
+/** The manager's extra line for this kind of email, as its own paragraph before the sign-off. */
+function note(b: Brief, sig: Signature, kind: CreatorEmailKind): string {
+  const t = sig.style?.notes?.[kind];
+  return t ? `${fillPlaceholders(t, vars(b, sig))}\n\n` : "";
+}
+
+/** Sign-off and the opt-out line. The opt-out is always present and is not editable. */
+function footer(b: Brief, sig: Signature, kind: CreatorEmailKind): string {
+  const valediction = sig.style?.valediction || DEFAULT_STYLE.valediction;
+  const name = sig.style?.signOff || sig.signOff;
+  return `${note(b, sig, kind)}${fillPlaceholders(valediction, vars(b, sig))}\n${fillPlaceholders(name, vars(b, sig))}\n\nP.S. If this one isn't for you, just reply "stop" and we won't email you again.`;
+}
 
 /** "Skincare" → "Your skincare content is a natural fit for this campaign…". Only from the roster's niche cell. */
 function fitLine(b: Brief): string {
@@ -63,12 +85,12 @@ export function renderOpening(b: Brief, fee: Paise, sig = DEFAULT_SIGNATURE): Re
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `${sig.brandName} would love to work with you on ${b.campaign}. The fee is ${formatInr(fee)} for ${b.deliverables}, to be posted by ${formatDeadline(b.postDeadline)}.` +
       fitLine(b) +
       extras(b) +
-      `\n\n${confirmQuestion(fee)} ${EASY_YES}\n\n` +
-      footer(sig),
+      `\n\n${confirmQuestion(fee)} ${nudge(b, sig)}\n\n` +
+      footer(b, sig, "OPENING"),
   };
 }
 
@@ -76,10 +98,10 @@ export function renderReminder(b: Brief, fee: Paise, sig = DEFAULT_SIGNATURE): R
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Just following up on ${sig.brandName}'s invitation for ${b.campaign}, in case it got buried in your inbox: ${packageLine(b, fee)}.\n\n` +
-      `We'd really love to have you involved. ${confirmQuestion(fee)} ${EASY_YES}\n\n` +
-      footer(sig),
+      `We'd really love to have you involved. ${confirmQuestion(fee)} ${nudge(b, sig)}\n\n` +
+      footer(b, sig, "REMINDER"),
   };
 }
 
@@ -88,10 +110,10 @@ export function renderOffer(b: Brief, fee: Paise, sig = DEFAULT_SIGNATURE): Rend
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Thanks for getting back to us, and for being clear about what works for you. Good news: ${sig.brandName} can offer ${packageLine(b, fee)}.\n\n` +
-      `${confirmQuestion(fee)} ${EASY_YES}\n\n` +
-      footer(sig),
+      `${confirmQuestion(fee)} ${nudge(b, sig)}\n\n` +
+      footer(b, sig, "OFFER"),
   };
 }
 
@@ -113,16 +135,16 @@ export function renderStepOffer(b: Brief, fee: Paise, step: 1 | 2, sig = DEFAULT
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},
+      `${greet(b, sig)}
 
 ` +
       `${ack} ${move}
 
 ` +
-      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(fee)} ${EASY_YES}
+      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(fee)} ${nudge(b, sig)}
 
 ` +
-      footer(sig),
+      footer(b, sig, "STEP_OFFER"),
   };
 }
 
@@ -148,16 +170,16 @@ export function renderCounterMax(
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},
+      `${greet(b, sig)}
 
 ` +
       `${lead} That is the full budget approved for this collaboration, so it is our best offer.
 
 ` +
-      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(max)} ${EASY_YES}
+      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(max)} ${nudge(b, sig)}
 
 ` +
-      footer(sig),
+      footer(b, sig, "COUNTER_MAX"),
   };
 }
 
@@ -165,10 +187,10 @@ export function renderPoliteDecline(b: Brief, max: Paise, sig = DEFAULT_SIGNATUR
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Thank you for being so open with us about your rate. ${formatInr(max)} is the full budget we have for ${b.campaign}, so we won't be able to go ahead together this time.\n\n` +
       `We really appreciated the conversation and would be glad to work with you on a future ${sig.brandName} campaign.\n\n` +
-      footer(sig),
+      footer(b, sig, "POLITE_DECLINE"),
   };
 }
 
@@ -181,10 +203,10 @@ export function renderClarify(b: Brief, fee: Paise, reason: string, sig = DEFAUL
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Thanks so much for your reply. ${lead}\n\n` +
       `Will you take on ${b.deliverables}, to be posted by ${formatDeadline(b.postDeadline)}, for ${formatInr(fee)} in total? A quick "yes" or "no" is perfect.\n\n` +
-      footer(sig),
+      footer(b, sig, "CLARIFY"),
   };
 }
 
@@ -210,10 +232,10 @@ export function renderAnswer(b: Brief, fee: Paise, topic: FactualTopic, sig = DE
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Great question. ${answer}\n\n` +
-      `To recap: ${packageLine(b, fee)}. ${confirmQuestion(fee)} ${EASY_YES}\n\n` +
-      footer(sig),
+      `To recap: ${packageLine(b, fee)}. ${confirmQuestion(fee)} ${nudge(b, sig)}\n\n` +
+      footer(b, sig, "ANSWER"),
   };
 }
 
@@ -227,10 +249,10 @@ export function renderAnswerTerms(b: Brief, fee: Paise, topics: RightsTopic[], s
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Thanks for asking.\n${lines.join("\n")}\n\n` +
-      `On those terms: ${packageLine(b, fee)}. ${confirmQuestion(fee)} ${EASY_YES}\n\n` +
-      footer(sig),
+      `On those terms: ${packageLine(b, fee)}. ${confirmQuestion(fee)} ${nudge(b, sig)}\n\n` +
+      footer(b, sig, "ANSWER"),
   };
 }
 
@@ -238,10 +260,10 @@ export function renderAgreement(b: Brief, fee: Paise, sig = DEFAULT_SIGNATURE): 
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
+      `${greet(b, sig)}\n\n` +
       `Wonderful, thank you, that's confirmed: ${packageLine(b, fee)}.\n\n` +
       `We're excited to have you on ${b.campaign}. The ${sig.brandName} team will be in touch about next steps.\n\n` +
-      footer(sig),
+      footer(b, sig, "AGREEMENT"),
   };
 }
 

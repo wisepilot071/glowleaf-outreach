@@ -6,6 +6,7 @@ import { processPendingInbound } from "./inbound";
 import { pollMailbox, type PollReport } from "./mailbox";
 import { dispatchOutbox, type DispatchReport } from "./outbox";
 import { briefOf, isSuppressed, loadInvitation, logEvent, mapInvitation, queueMessage, replyAddress, threadHeaders } from "./store";
+import { currentStyle } from "./studio";
 
 export interface TickReport {
   at: string;
@@ -70,7 +71,8 @@ export async function runDueReminders(ctx: Ctx): Promise<number> {
       if (inv.creator_replied || inv.reminder_used) return skip("creator replied or reminder already used");
       if (await isSuppressed(q, inv.creator_email)) return skip("creator opted out");
       const fee = inv.current_offer_paise ?? inv.standard_fee_paise;
-      const r = renderReminder(briefOf(inv), fee, ctx.config.signature);
+      const style = await currentStyle(q, ctx);
+      const r = renderReminder(briefOf(inv), fee, style.sig);
       const thread = await threadHeaders(q, inv.id);
       await queueMessage(
         q,
@@ -89,6 +91,7 @@ export async function runDueReminders(ctx: Ctx): Promise<number> {
           references: thread.references,
           offerPaise: fee,
           capPaise: inv.max_fee_paise,
+          styleVersion: style.version,
         },
         now,
       );

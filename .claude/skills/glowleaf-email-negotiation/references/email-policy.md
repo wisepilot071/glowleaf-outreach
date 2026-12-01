@@ -53,3 +53,10 @@ Uppercase outcome; ungrouped fee (`formatPlain`, `12000.50` if paise) only for C
 - `From` = `MAIL_FROM`. `onboarding@resend.dev` only delivers to the Resend account owner; real creators need a verified domain.
 - `EMAIL_ALLOWED_RECIPIENTS`, when set, makes mail to anyone else fail permanently (live-test safety).
 - Never send live test outreach to addresses that merely appear in a supplied workbook; use controlled recipients (`scripts/make-live-test-roster.ts`).
+
+## Writing studio (house style, versioned)
+
+- `/studio` lets a manager read every sent creator email (`listSentEmails`), leave feedback on it (`email_feedback`), and save new wording as a version (`email_styles`, migration `006_email_studio.sql`). Every new creator email is rendered with the latest version (`currentStyle`) and records it in `messages.style_version`.
+- Editable: greeting, closing line after the question, sign-off, signature name, and one extra paragraph per email type. Placeholders: `{first_name}`, `{campaign}`, `{brand}`.
+- Locked (always system-written): fee, deliverables, deadline, confirmation question, commercial sentences of each template, and the opt-out P.S. `normaliseStyle` (src/server/engine/style.ts) rejects numbers, money, links/emails, `<>`, unknown placeholders and a greeting without `{first_name}`, so feedback can change tone but never a commercial term or the max-fee rules.
+- Tests: `tests/studio.test.ts`.

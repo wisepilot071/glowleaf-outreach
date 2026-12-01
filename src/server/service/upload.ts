@@ -4,6 +4,7 @@ import { renderOpening, renderValidationNotice } from "../engine/render";
 import { parseWorkbook, type ValidationIssue } from "../workbook/parse";
 import type { Ctx } from "./context";
 import { briefOf, logEvent, mapInvitation, mapRun, newId, newToken, queueMessage, replyAddress } from "./store";
+import { currentStyle } from "./studio";
 
 export type UploadOutcome =
   | { kind: "created"; runId: string; accessToken: string; invitationCount: number; receivedAt: Date }
@@ -112,7 +113,8 @@ export async function submitRoster(ctx: Ctx, input: UploadInput): Promise<Upload
         continue;
       }
       const row = mapInvitation((await q.query("select * from invitations where id = $1", [invId])).rows[0]);
-      const opening = renderOpening(briefOf(row), inv.standardFeePaise, ctx.config.signature);
+      const style = await currentStyle(q, ctx);
+      const opening = renderOpening(briefOf(row), inv.standardFeePaise, style.sig);
       const msgId = await queueMessage(
         q,
         ctx,
@@ -128,6 +130,7 @@ export async function submitRoster(ctx: Ctx, input: UploadInput): Promise<Upload
           body: opening.body,
           offerPaise: inv.standardFeePaise,
           capPaise: inv.maxFeePaise,
+          styleVersion: style.version,
         },
         receivedAt,
       );

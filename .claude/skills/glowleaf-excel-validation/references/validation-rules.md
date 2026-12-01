@@ -5,7 +5,7 @@ Every rule produces a `ValidationIssue { sheet, row, field, message, correction,
 | # | Rule | Where | Message (as implemented) | Correction |
 |---|---|---|---|---|
 | 1 | File must be a readable `.xlsx` | Workbook | `could not be read as an Excel .xlsx file` | Save as Excel Workbook (.xlsx) |
-| 1a | Filename must end `.xlsx`; size ≤ 2 MB | upload route | 415 / 413 JSON message | Upload the roster workbook only |
+| 1a | Filename must end `.xlsx`; size ≤ 10 MB (sent in ≤ 3.5 MB parts above ~3.5 MB) | upload route | 415 / 413 JSON message | Upload the roster workbook only |
 | 2 | Sheet exists | Workbook | `sheet "Invitations" is missing` | Add the sheet with the listed columns |
 | 3 | Sheet not empty | sheet | `is empty` | Add a header row |
 | 4 | Required header present | sheet, header row | `column "max_fee" is missing` | Add the column (expected list) |

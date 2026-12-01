@@ -214,6 +214,8 @@ export interface QueueInput {
   offerPaise?: number | null;
   /** The invitation's approved maximum; any offer above it is refused before anything is stored. */
   capPaise?: number | null;
+  /** Writing-studio style version the body was written with (creator mail). */
+  styleVersion?: number | null;
 }
 
 export class OfferAboveCap extends Error {}
@@ -228,10 +230,10 @@ export async function queueMessage(q: Queryable, ctx: Ctx, m: QueueInput, now: D
   const id = newId();
   const r = await q.query(
     `insert into messages (id, run_id, invitation_id, direction, kind, audience, dedupe_key, to_addr, from_addr, reply_to,
-       subject, body_text, in_reply_to, references_hdr, offer_paise, status, next_attempt_at, created_at)
-     values ($1,$2,$3,'OUT',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'QUEUED',$15,$15)
+       subject, body_text, in_reply_to, references_hdr, offer_paise, status, next_attempt_at, created_at, style_version)
+     values ($1,$2,$3,'OUT',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'QUEUED',$15,$15,$16)
      on conflict (dedupe_key) do nothing returning id`,
-    [id, m.runId, m.invitationId, m.kind, m.audience, m.dedupeKey, m.to.toLowerCase(), ctx.config.mailFrom, m.replyTo ?? null, m.subject, m.body, m.inReplyTo ?? null, m.references ?? null, m.offerPaise ?? null, now],
+    [id, m.runId, m.invitationId, m.kind, m.audience, m.dedupeKey, m.to.toLowerCase(), ctx.config.mailFrom, m.replyTo ?? null, m.subject, m.body, m.inReplyTo ?? null, m.references ?? null, m.offerPaise ?? null, now, m.styleVersion ?? null],
   );
   return r.rows[0] ? String(r.rows[0].id) : null;
 }

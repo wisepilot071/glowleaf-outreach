@@ -25,7 +25,7 @@ The supplied file is `Copy of Glowleaf_Input_Template.xlsx`, but **any filename 
 
 ## Procedure the code follows (keep it this way)
 
-1. **Accept a real `.xlsx`** from the browser (file picker or drop area). Server limits: ≤ 2 MB, ≤ 1,000 data rows per sheet; non-`.xlsx` names → 415 before parsing. Server receipt time is recorded as the run's T+0.
+1. **Accept a real `.xlsx`** from the browser (file picker or drop area). Server limits: ≤ 10 MB (sent in parts above ~3.5 MB), ≤ 1,000 data rows per sheet; non-`.xlsx` names → 415 before parsing. Server receipt time is recorded as the run's T+0.
 2. **Parse both sheets before contacting anyone.** Header row = first non-blank row; match by header; trim; keep IDs as displayed text (leading zeros survive); skip fully blank rows; report the workbook's **visible row numbers**.
 3. **Validate everything** (all rules in [references/validation-rules.md](references/validation-rules.md)) and collect *all* errors — never stop at the first.
 4. **Any error blocks the whole upload**: return HTTP 422 with `{sheet,row,field,message,correction,text}` for each, create **no run, no invitation, no scheduled action and no creator message**. If the workbook contains reliable (syntactically valid) manager addresses, queue one `VALIDATION_NOTICE` per address (dedupe `validation:<submissionKey>:<email>`).

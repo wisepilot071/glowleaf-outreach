@@ -42,7 +42,7 @@ The case PDF mentions "campaign and product" but the workbook has no product col
 - Duplicate header in one sheet → error.
 - Fully blank rows (anywhere) are ignored. Rows with only whitespace count as blank.
 - Cell values are read as displayed text for text fields (rich text, hyperlinks and `mailto:` are unwrapped; formulas use their cached result).
-- Data limits: 1,000 rows per sheet, 2 MB file.
+- Data limits: 1,000 rows per sheet, 10 MB file.
 
 ## What a valid upload produces
 

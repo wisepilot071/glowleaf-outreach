@@ -1,3 +1,4 @@
+import CampaignHistory from "./campaign-history";
 import HeroArt from "./hero-art";
 import MailStatus from "./mail-status";
 import UploadPanel from "./upload-panel";
@@ -27,8 +28,8 @@ export default function Home() {
             <em>accounted for.</em>
           </h1>
           <p className="lede rise" style={{ ["--d" as string]: "160ms" }}>
-            Upload one roster and step away. Every creator is invited at their standard fee, replies are read and answered within each creator&rsquo;s approved limit, and
-            you receive one report within two hours.
+            Upload one roster and step away. Each creator is invited at their own standard fee, every reply is read and negotiated step by step within that
+            creator&rsquo;s approved limit, and you receive one report within two hours.
           </p>
           <ul className="hero-facts rise" style={{ ["--d" as string]: "240ms" }} aria-label="Guarantees">
             <li>
@@ -66,6 +67,8 @@ export default function Home() {
           <MailStatus />
         </aside>
       </section>
+
+      <CampaignHistory />
     </>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvitationView, RunView, ThreadEntry } from "@/server/service/view";
+import GoldIcon from "../../gold-icon";
 
 type Data = RunView & {
   mailMode: "gmail" | "resend" | "test";
@@ -254,7 +255,8 @@ function CheckNow({ data, token, onDone }: { data: Data; token: string; onDone: 
     : "Replies are processed as they arrive.";
   return (
     <div className="check-strip">
-      <button type="button" className="btn btn-ghost btn-small" onClick={run} disabled={busy} aria-describedby="check-help">
+      <button type="button" className={`btn btn-gold btn-small${busy ? " is-busy" : ""}`} onClick={run} disabled={busy} aria-describedby="check-help">
+        <GoldIcon />
         {busy ? "Checking inbox…" : "Check for replies now"}
       </button>
       <span id="check-help" role="status">

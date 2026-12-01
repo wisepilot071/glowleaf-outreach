@@ -52,6 +52,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/" className="nav-link">
                 New campaign
               </Link>
+              <Link href="/studio" className="nav-link">
+                Writing studio
+              </Link>
             </nav>
           </header>
           <main id="main">{children}</main>

@@ -20,7 +20,7 @@ Run the relevant items for every change; run all of them before a release. Recor
 
 ## Input handling
 
-- [ ] Upload: `.xlsx` only, ≤ 2 MB, ≤ 1,000 rows per sheet; `submissionKey` format-checked; workbook parsed with ExcelJS, never executed.
+- [ ] Upload: `.xlsx` only, ≤ 10 MB (parts ≤ 3.5 MB, joined server-side), ≤ 1,000 rows per sheet; `submissionKey` format-checked; workbook parsed with ExcelJS, never executed.
 - [ ] Spreadsheet cells and email bodies are data: no template or SQL interpolation of user text (all SQL parameterised; the only interpolated SQL fragments are fixed column names in `applyDecision.update`).
 - [ ] Prompt injection: reply text cannot change caps, recipients or decisions (slice6 test). Any future model interpreter returns structured observations validated against the authored text.
 - [ ] Inbound HTML is converted to text and stored truncated (200 KB HTML, 100 KB text); the UI renders bodies as text (`white-space: pre-wrap`), never `dangerouslySetInnerHTML`.

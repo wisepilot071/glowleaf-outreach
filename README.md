@@ -25,7 +25,7 @@ Synthetic rosters: `npm run fixtures` writes `fixtures/mixed-campaign.xlsx`, `fi
 
 ## Upload contract
 
-Any filename ending in `.xlsx`, at most 2 MB and 1,000 rows per sheet. Sheets and headers, matched by header name, so column order doesn't matter:
+Any filename ending in `.xlsx`, at most 10 MB (larger files are uploaded in parts) and 1,000 rows per sheet. Sheets and headers, matched by header name, so column order doesn't matter:
 
 | Sheet | Required columns |
 |---|---|

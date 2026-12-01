@@ -39,4 +39,4 @@ Every case asserts both the error text and the absence of outreach (no `runs`, `
 
 - Unformatted Excel serial number in `post_deadline` → "is a plain number (…), not a date".
 - Hyperlinked email cells (`mailto:`) — handled in `cellText`, untested.
-- 1,000-row limit and 2 MB route limit.
+- 1,000-row limit and 10 MB route limit (parts joined in order; incomplete uploads refused — tests/studio.test.ts).
