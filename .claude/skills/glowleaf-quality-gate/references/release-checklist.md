@@ -21,7 +21,7 @@ Production: Vercel project `glowleaf-outreach` (team `sagar-1d03`), URL **https:
 
 ## Environment variables (Production)
 
-`DATABASE_URL`, `RESEND_API_KEY`, `MAIL_FROM`, `EMAIL_ALLOWED_RECIPIENTS`, `CRON_SECRET`, `APP_BASE_URL=https://glowleaf-outreach-sigma.vercel.app`; for live inbound also `INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` (full-access key). Env changes need a redeploy.
+`DATABASE_URL`, `CRON_SECRET`, `APP_BASE_URL=https://glowleaf-outreach-sigma.vercel.app`; Gmail mode: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_ALLOWED_ACCOUNTS`, `TOKEN_ENCRYPTION_KEY`; Resend fallback: `RESEND_API_KEY`, `MAIL_FROM`, `INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET`. `EMAIL_ALLOWED_RECIPIENTS` is **not set** in production (owner chose open sending). Env changes need a redeploy.
 
 ## Deploy
 

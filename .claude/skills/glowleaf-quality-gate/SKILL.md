@@ -47,5 +47,5 @@ Do **not** declare completion based only on: a successful compile or build; mock
 ## Known environment facts (re-verify, don't assume)
 
 - Local DNS cannot resolve `*.neon.tech`; database work against production goes through the Neon MCP or the deployed app.
-- The current Resend key is send-only: live inbound needs a full-access key, `INBOUND_DOMAIN` and `RESEND_WEBHOOK_SECRET`.
-- Production sending is limited by `EMAIL_ALLOWED_RECIPIENTS` to the owner's address; `MAIL_FROM` is `onboarding@resend.dev`.
+- Production mail runs in **Gmail mode** (Google OAuth, owner's mailbox); Resend stays configured as the fallback transport.
+- Since 2026-12-01 production has **no recipient allowlist** and no upload gate (owner's decision): any uploaded roster is emailed from the owner's Gmail. Never upload rosters with addresses you are not allowed to contact when testing production.
