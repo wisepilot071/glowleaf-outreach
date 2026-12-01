@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderAgreement, renderClarify, renderCounterMax, renderOffer, renderOpening, renderPoliteDecline, renderReminder } from "@/server/engine/render";
+import { renderAgreement, renderClarify, renderCounterMax, renderOffer, renderStepOffer, renderOpening, renderPoliteDecline, renderReminder } from "@/server/engine/render";
 import type { Brief } from "@/server/engine/types";
 
 const R = (rupees: number) => rupees * 100;
@@ -41,8 +41,25 @@ describe("persuasive, honest creator emails", () => {
     expect(far).toContain("Can you confirm that you're happy to take this on for ₹14,000?");
 
     const close = renderCounterMax(brief(), R(14000), undefined, R(15000)).body;
-    expect(close).toContain("We're very close.");
+    expect(close).toContain("We're really close");
+    expect(close).toContain("very top of our budget");
     expect(close).not.toContain("respect the value");
+
+    const after = renderCounterMax(brief(), R(14000), undefined, R(17000), "AFTER_STEPS").body;
+    expect(after).toContain("We've stretched as far as we possibly can");
+    expect(after).toContain("full budget approved");
+  });
+
+  it("step offers raise the fee kindly and never call it the final budget", () => {
+    const s1 = renderStepOffer(brief(), R(12000), 1, undefined, R(17000)).body;
+    expect(s1).toContain("Thank you for sharing your rate of ₹17,000");
+    expect(s1).toContain("meet you part of the way");
+    expect(s1).toContain("₹12,000 for 1 Reel and 2 Stories");
+    expect(s1).toContain("Can you confirm that you're happy to take this on for ₹12,000?");
+    expect(s1).not.toMatch(/full budget|best offer|most Glowleaf can offer/);
+    const s2 = renderStepOffer(brief(), R(13000), 2, undefined, null).body;
+    expect(s2).toContain("stretch further");
+    expect(s2).not.toMatch(/full budget|best offer|₹14,000/);
   });
 
   it("no email invents urgency, scarcity, other creators or product claims", () => {
@@ -51,13 +68,14 @@ describe("persuasive, honest creator emails", () => {
       renderReminder(brief(), R(10000)).body,
       renderOffer(brief(), R(12000)).body,
       renderCounterMax(brief(), R(14000), undefined, R(20000)).body,
+      renderStepOffer(brief(), R(12000), 1, undefined, R(17000)).body,
       renderClarify(brief(), R(10000), "the reply is non-committal").body,
       renderAgreement(brief(), R(12000)).body,
       renderPoliteDecline(brief(), R(14000)).body,
     ].join("\n");
     expect(all).not.toMatch(/only \d+ (spots|slots)|limited time|expires|hurry|other creators|most creators|ingredient|today only/i);
     // Every creator email keeps the opt-out line.
-    expect(all.match(/reply "stop" and we won't email you again/g)).toHaveLength(7);
+    expect(all.match(/reply "stop" and we won't email you again/g)).toHaveLength(8);
   });
 
   it("offer, reminder, clarification, agreement and decline stay warm and end with one clear step", () => {

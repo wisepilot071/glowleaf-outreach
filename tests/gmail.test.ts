@@ -68,30 +68,37 @@ describe("GmailTransport against a mocked Google API", () => {
       if (u.startsWith("https://oauth2.googleapis.com/token")) return new Response(JSON.stringify({ access_token: "at-1", expires_in: 3600 }));
       if (u.includes("/messages?q=")) return new Response(JSON.stringify({}));
       if (u.endsWith("/messages/send")) return new Response(JSON.stringify({ id: "g-1", threadId: "t-9" }));
+      if (u.includes("/messages/g-1?format=metadata")) return new Response(JSON.stringify({ payload: { headers: [{ name: "Message-Id", value: "<CAA586x@mail.gmail.com>" }] } }));
       return new Response("{}", { status: 404 });
     });
     const res = await t.send({ idempotencyKey: "glowleaf-m1", from: "Glowleaf Partnerships <owner@brand.test>", to: "riya@creators.test", subject: "[INV-001] X", text: "hi", threadRef: "t-9" });
-    expect(res).toEqual({ ok: true, providerId: "g-1", threadRef: "t-9", rfcMessageId: "<glowleaf-m1@brand.test>" });
+    // Gmail rewrites Message-ID; the one Gmail actually used is stored.
+    expect(res).toEqual({ ok: true, providerId: "g-1", threadRef: "t-9", rfcMessageId: "<CAA586x@mail.gmail.com>" });
     const send = calls.find((c) => c.url.endsWith("/messages/send"))!;
     const payload = JSON.parse(send.body!);
     expect(payload.threadId).toBe("t-9");
-    expect(Buffer.from(payload.raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString()).toContain("To: riya@creators.test");
+    const mime = Buffer.from(payload.raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString();
+    expect(mime).toContain("To: riya@creators.test");
+    expect(mime).toContain("X-Glowleaf-Key: glowleaf-m1");
     // The refreshed token is stored encrypted.
     const row = (await h.db.query("select access_token_enc from mail_accounts")).rows[0];
     expect(String(row.access_token_enc)).not.toContain("at-1");
   });
 
-  it("does not send twice when an earlier attempt was accepted (rfc822msgid reconciliation)", async () => {
+  it("does not send twice when an earlier attempt was accepted (X-Glowleaf-Key reconciliation)", async () => {
     let sends = 0;
     const t = await transport(async (url) => {
       const u = String(url);
       if (u.startsWith("https://oauth2")) return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }));
-      if (u.includes("/messages?q=")) return new Response(JSON.stringify({ messages: [{ id: "g-prior", threadId: "t-1" }] }));
+      if (u.includes("/messages?q=")) return new Response(JSON.stringify({ messages: [{ id: "g-other", threadId: "t-0" }, { id: "g-prior", threadId: "t-1" }] }));
+      if (u.includes("/messages/g-other?")) return new Response(JSON.stringify({ payload: { headers: [{ name: "X-Glowleaf-Key", value: "glowleaf-zzz" }] } }));
+      if (u.includes("/messages/g-prior?"))
+        return new Response(JSON.stringify({ payload: { headers: [{ name: "X-Glowleaf-Key", value: "glowleaf-m2" }, { name: "Message-ID", value: "<real@mail.gmail.com>" }] } }));
       if (u.endsWith("/messages/send")) sends++;
       return new Response("{}");
     });
     const res = await t.send({ idempotencyKey: "glowleaf-m2", from: "a <owner@brand.test>", to: "x@y.test", subject: "s", text: "t" });
-    expect(res).toMatchObject({ ok: true, providerId: "g-prior" });
+    expect(res).toEqual({ ok: true, providerId: "g-prior", threadRef: "t-1", rfcMessageId: "<real@mail.gmail.com>" });
     expect(sends).toBe(0);
   });
 

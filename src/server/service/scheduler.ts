@@ -142,7 +142,7 @@ export async function runDueCutoffs(ctx: Ctx): Promise<number> {
       // Nothing else goes to these creators about this invitation.
       await q.query(
         `update messages set status = 'CANCELLED', last_error = 'closed at reporting cutoff'
-         where run_id = $1 and direction = 'OUT' and audience = 'CREATOR' and status = 'QUEUED' and kind in ('OPENING','REMINDER','OFFER','COUNTER_MAX','CLARIFY','ANSWER')`,
+         where run_id = $1 and direction = 'OUT' and audience = 'CREATOR' and status = 'QUEUED' and kind in ('OPENING','REMINDER','OFFER','STEP_OFFER','COUNTER_MAX','CLARIFY','ANSWER')`,
         [a.run_id],
       );
       await q.query("update scheduled_actions set status = 'CANCELLED', done_at = $2, note = 'cutoff' where run_id = $1 and kind = 'REMINDER' and status = 'PENDING'", [a.run_id, now]);

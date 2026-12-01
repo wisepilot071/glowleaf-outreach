@@ -42,6 +42,7 @@ export interface InvitationRow {
   acceptance_message_id: string | null;
   acceptance_evidence: string | null;
   counter_used: boolean;
+  step_offers_used: number;
   clarification_used: boolean;
   reminder_used: boolean;
   creator_replied: boolean;
@@ -60,6 +61,7 @@ export function mapInvitation(r: Row): InvitationRow {
     standard_fee_paise: Number(r.standard_fee_paise),
     max_fee_paise: Number(r.max_fee_paise),
     current_offer_paise: n(r.current_offer_paise),
+    step_offers_used: Number(r.step_offers_used ?? 0),
     accepted_fee_paise: n(r.accepted_fee_paise),
     closed_at: d(r.closed_at),
     updated_at: d(r.updated_at)!,
@@ -171,6 +173,7 @@ export function viewOf(inv: InvitationRow): NegotiationView {
     maxFeePaise: inv.max_fee_paise,
     currentOfferPaise: inv.current_offer_paise,
     counterUsed: inv.counter_used,
+    stepOffersUsed: inv.step_offers_used,
     clarificationUsed: inv.clarification_used,
     creatorReplied: inv.creator_replied,
     brief: briefOf(inv),

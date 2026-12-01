@@ -7,6 +7,7 @@ import {
   renderAnswerTerms,
   renderClarify,
   renderCounterMax,
+  renderStepOffer,
   renderOffer,
   renderPoliteDecline,
   renderRightsEscalation,
@@ -214,7 +215,7 @@ export async function processInboundMessage(ctx: Ctx, messageId: string): Promis
 }
 
 function decisionSendsCreatorMail(d: Decision): boolean {
-  return ["OFFER", "COUNTER_MAX", "CLARIFY", "ANSWER", "ANSWER_TERMS"].includes(d.type);
+  return ["OFFER", "STEP_OFFER", "COUNTER_MAX", "CLARIFY", "ANSWER", "ANSWER_TERMS"].includes(d.type);
 }
 
 const RIGHTS_LABEL = { EXCLUSIVITY: "exclusivity", AD_USAGE: "paid ad usage" } as const;
@@ -353,15 +354,29 @@ async function applyDecision(
       await logEvent(q, now, inv.run_id, inv.id, "OFFER", `Offered ${formatInr(d.feePaise)} (${d.reason})`);
       break;
     }
-    case "COUNTER_MAX": {
+    case "STEP_OFFER": {
       await markMessage();
-      const id = await toCreator("COUNTER_MAX", renderCounterMax(brief, d.feePaise, sig, d.askedPaise), d.feePaise);
+      const id = await toCreator("STEP_OFFER", renderStepOffer(brief, d.feePaise, d.step, sig, d.askedPaise), d.feePaise);
+      const asked = d.askedPaise != null ? `Asked ${formatInr(d.askedPaise)}` : "Turned down the offer";
       await update(
-        { ...replied, state: "AWAITING_COUNTER_RESPONSE", current_offer_paise: d.feePaise, current_offer_message_id: id, counter_used: true },
-        `Asked ${formatInr(d.askedPaise)}; offered the maximum ${formatInr(d.feePaise)} once`,
+        { ...replied, state: "AWAITING_COUNTER_RESPONSE", current_offer_paise: d.feePaise, current_offer_message_id: id, step_offers_used: d.step },
+        `${asked}; raised the offer to ${formatInr(d.feePaise)} (step ${d.step} of 2 before the maximum)`,
       );
       await cancelPendingReminder(q, inv.id, now, "creator replied");
-      await logEvent(q, now, inv.run_id, inv.id, "COUNTER_MAX", `Creator asked ${formatInr(d.askedPaise)} (above the maximum); offered ${formatInr(d.feePaise)}`);
+      await logEvent(q, now, inv.run_id, inv.id, "STEP_OFFER", `${asked}; step ${d.step} counter-offer ${formatInr(d.feePaise)} (maximum ${formatInr(inv.max_fee_paise)} not yet offered)`);
+      break;
+    }
+    case "COUNTER_MAX": {
+      await markMessage();
+      const id = await toCreator("COUNTER_MAX", renderCounterMax(brief, d.feePaise, sig, d.askedPaise, d.gap), d.feePaise);
+      const asked = d.askedPaise != null ? `Asked ${formatInr(d.askedPaise)}` : "Turned down the step offers";
+      const why = d.gap === "CLOSE" ? "small gap, maximum offered straight away" : d.gap === "AFTER_STEPS" ? "after step offers" : "large gap, maximum offered straight away";
+      await update(
+        { ...replied, state: "AWAITING_COUNTER_RESPONSE", current_offer_paise: d.feePaise, current_offer_message_id: id, counter_used: true },
+        `${asked}; offered the maximum ${formatInr(d.feePaise)} once (${why})`,
+      );
+      await cancelPendingReminder(q, inv.id, now, "creator replied");
+      await logEvent(q, now, inv.run_id, inv.id, "COUNTER_MAX", `${asked}${d.askedPaise != null ? " (above the maximum)" : ""}; offered the maximum ${formatInr(d.feePaise)} (${why})`);
       break;
     }
     case "POLITE_DECLINE": {

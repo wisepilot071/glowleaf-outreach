@@ -9,7 +9,7 @@ import { briefOf, cancelPendingReminder, isSuppressed, loadInvitation, loadRun, 
 const BACKOFF_MIN = [1, 2, 4, 8, 15, 30];
 
 /** Kinds that only make sense while negotiation is still open. */
-const NEEDS_OPEN = new Set(["OPENING", "REMINDER", "OFFER", "COUNTER_MAX", "CLARIFY", "ANSWER"]);
+const NEEDS_OPEN = new Set(["OPENING", "REMINDER", "OFFER", "STEP_OFFER", "COUNTER_MAX", "CLARIFY", "ANSWER"]);
 
 export interface DispatchReport {
   sent: number;

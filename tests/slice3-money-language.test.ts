@@ -15,6 +15,7 @@ function view(over: Partial<NegotiationView> = {}): NegotiationView {
     maxFeePaise: R(14000),
     currentOfferPaise: R(10000),
     counterUsed: false,
+    stepOffersUsed: 0,
     clarificationUsed: false,
     creatorReplied: false,
     brief: {
@@ -128,8 +129,8 @@ describe("money boundaries", () => {
     expect(decideText("Could you pay ₹14,000?").d).toMatchObject({ type: "OFFER", feePaise: R(14000) });
     expect(decideText("I'd need ₹14,001 for this").d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(14000), askedPaise: R(14001) });
   });
-  it("first over-cap demand → one max counter; repeated over-cap demand → polite decline", () => {
-    expect(decideText("My rate is 18,000.").d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(14000) });
+  it("first over-cap demand → stepped counter; repeated over-cap demand after the maximum → polite decline", () => {
+    expect(decideText("My rate is 18,000.").d).toMatchObject({ type: "STEP_OFFER", feePaise: R(12000), step: 1 });
     const after = { state: "AWAITING_COUNTER_RESPONSE" as InvitationState, counterUsed: true, currentOfferPaise: R(14000) };
     expect(decideText("Sorry, I really need 18k. My audience is worth it and another brand offered 20k.", after).d).toMatchObject({ type: "POLITE_DECLINE" });
     expect(decideText("No, 14k is too low.", after).d).toMatchObject({ type: "POLITE_DECLINE" });
@@ -154,8 +155,65 @@ describe("money boundaries", () => {
     expect(() => assertDecisionAllowed(v, { type: "OFFER", feePaise: R(15000), reason: "x" })).toThrow(InvariantViolation);
     expect(() => assertDecisionAllowed(v, { type: "CONFIRM", feePaise: R(14500), evidence: "yes", basis: "COMMITTED_AMOUNT" })).toThrow(InvariantViolation);
     expect(() => assertDecisionAllowed(v, { type: "CONFIRM", feePaise: R(12000), evidence: "yes", basis: "ACCEPTED_OFFER" })).toThrow(InvariantViolation);
-    expect(() => assertDecisionAllowed({ ...v, counterUsed: true }, { type: "COUNTER_MAX", feePaise: R(14000), askedPaise: R(20000) })).toThrow(InvariantViolation);
+    expect(() => assertDecisionAllowed({ ...v, counterUsed: true }, { type: "COUNTER_MAX", feePaise: R(14000), askedPaise: R(20000), gap: "DIRECT" })).toThrow(InvariantViolation);
     expect(() => assertDecisionAllowed({ ...v, clarificationUsed: true }, { type: "CLARIFY", reason: "x" })).toThrow(InvariantViolation);
+    // Step offers: strictly between the current offer and the maximum, at most two, never after the maximum.
+    expect(() => assertDecisionAllowed(v, { type: "STEP_OFFER", feePaise: R(14000), askedPaise: R(18000), step: 1 })).toThrow(InvariantViolation);
+    expect(() => assertDecisionAllowed(v, { type: "STEP_OFFER", feePaise: R(10000), askedPaise: R(18000), step: 1 })).toThrow(InvariantViolation);
+    expect(() => assertDecisionAllowed({ ...v, stepOffersUsed: 2 }, { type: "STEP_OFFER", feePaise: R(13000), askedPaise: R(18000), step: 2 })).toThrow(InvariantViolation);
+    expect(() => assertDecisionAllowed({ ...v, counterUsed: true }, { type: "STEP_OFFER", feePaise: R(13000), askedPaise: R(18000), step: 1 })).toThrow(InvariantViolation);
+    expect(() => assertDecisionAllowed(v, { type: "STEP_OFFER", feePaise: R(12000), askedPaise: R(18000), step: 1 })).not.toThrow();
+  });
+});
+
+describe("stepped negotiation toward the maximum", () => {
+  // Kiki's real sheet row: standard ₹14,000, maximum ₹25,000.
+  const kiki = { standardFeePaise: R(14000), maxFeePaise: R(25000), currentOfferPaise: R(14000) };
+
+  it("moderate gap: two raised offers before the maximum, then the maximum", () => {
+    const first = decideText("I want 30,000", kiki).d;
+    expect(first).toMatchObject({ type: "STEP_OFFER", feePaise: R(19500), askedPaise: R(30000), step: 1 });
+    const afterStep1 = { ...kiki, state: "AWAITING_COUNTER_RESPONSE" as InvitationState, currentOfferPaise: R(19500), stepOffersUsed: 1, creatorReplied: true };
+    expect(decideText("Still need 30k", afterStep1).d).toMatchObject({ type: "STEP_OFFER", feePaise: R(22000), step: 2 });
+    const afterStep2 = { ...afterStep1, currentOfferPaise: R(22000), stepOffersUsed: 2 };
+    expect(decideText("My rate is ₹30,000.", afterStep2).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "AFTER_STEPS" });
+    const afterMax = { ...afterStep2, currentOfferPaise: R(25000), counterUsed: true };
+    expect(decideText("Yes", afterMax).d).toMatchObject({ type: "CONFIRM", feePaise: R(25000) });
+    expect(decideText("I need 30k.", afterMax).d).toMatchObject({ type: "POLITE_DECLINE" });
+  });
+
+  it("a plain no to a raised offer takes the next step, and a yes confirms the raised fee", () => {
+    const afterStep1 = { ...kiki, state: "AWAITING_COUNTER_RESPONSE" as InvitationState, currentOfferPaise: R(19500), stepOffersUsed: 1, creatorReplied: true };
+    expect(decideText("No, that's too low.", afterStep1).d).toMatchObject({ type: "STEP_OFFER", feePaise: R(22000), step: 2 });
+    expect(decideText("Yes, 19,500 works for me.", afterStep1).d).toMatchObject({ type: "CONFIRM", feePaise: R(19500) });
+    const afterStep2 = { ...afterStep1, currentOfferPaise: R(22000), stepOffersUsed: 2 };
+    expect(decideText("No, that's too low.", afterStep2).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "AFTER_STEPS" });
+  });
+
+  it("a counter within the maximum after a raised offer is agreed at the creator's figure", () => {
+    const afterStep1 = { ...kiki, state: "AWAITING_COUNTER_RESPONSE" as InvitationState, currentOfferPaise: R(19500), stepOffersUsed: 1, creatorReplied: true };
+    expect(decideText("Could you do 23,000?", afterStep1).d).toMatchObject({ type: "OFFER", feePaise: R(23000) });
+  });
+
+  it("small gap (≤ 15% above the maximum): the maximum straight away, kindly", () => {
+    expect(decideText("I'd need ₹28,000", kiki).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "CLOSE" });
+  });
+
+  it("large gap (≥ 40% above the maximum): the maximum straight away", () => {
+    expect(decideText("My rate is ₹35,000", kiki).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "DIRECT" });
+    expect(decideText("I charge 50k for this", kiki).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "DIRECT" });
+  });
+
+  it("uses each creator's own fees from the sheet", () => {
+    // Riya: standard ₹12,000, maximum ₹20,000 → first step is halfway, ₹16,000.
+    const riya = { standardFeePaise: R(12000), maxFeePaise: R(20000), currentOfferPaise: R(12000) };
+    expect(decideText("I want 25,000", riya).d).toMatchObject({ type: "STEP_OFFER", feePaise: R(16000) });
+    expect(decideText("I want 25,000", kiki).d).toMatchObject({ type: "OFFER", feePaise: R(25000) });
+  });
+
+  it("no room for a step (offer already near the maximum): the maximum", () => {
+    const tight = { standardFeePaise: R(24800), maxFeePaise: R(25000), currentOfferPaise: R(24800) };
+    expect(decideText("I want ₹32,000", tight).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(25000), gap: "DIRECT" });
   });
 });
 
@@ -255,7 +313,7 @@ describe("end to end through mail: negotiation", () => {
     // INV-001's own counter allowance is untouched.
     await reply(h, res.accessToken, "INV-001", "Actually make it 16k");
     expect((await state(h, res.accessToken, "INV-001")).state).toBe("AWAITING_COUNTER_RESPONSE");
-    expect(h.mail.to("riya@creators.test")[2].text).toContain("The most Glowleaf can offer for this campaign is ₹14,000");
+    expect(h.mail.to("riya@creators.test")[2].text).toContain("very top of our budget: Glowleaf can offer ₹14,000 for 1 Reel and 2 Stories");
     await reply(h, res.accessToken, "INV-001", "Ok, yes to 14k");
     await reply(h, res.accessToken, "INV-002", "Still 20k or nothing");
     expect(summaryOf(h)[0].text).toBe("INV-001 | CONFIRMED | 14000\nINV-002 | DECLINED | -");

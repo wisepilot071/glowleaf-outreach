@@ -32,9 +32,11 @@ States (`src/server/engine/types.ts`): open = `QUEUED`, `AWAITING_FIRST_REPLY`, 
 | Any open with current offer | Clear yes, no other amount | affirmative, not interest-only, no negation, refs equal offer, evidence sentence | CONFIRM (ACCEPTED_OFFER) | `AGREEMENT` (dedupe `reply:<inboundId>`) | CONFIRMED at current offer | Yes |
 | Any open | Commitment + one exact fee ≤ max | commitment phrase, amount not in a question | CONFIRM (COMMITTED_AMOUNT) | `AGREEMENT` | CONFIRMED at that fee | Yes |
 | Any open | One asked fee ≤ max | single ASK amount | OFFER | `OFFER` at exactly the ask; `current_offer_paise` updated | AWAITING_OFFER_ACCEPTANCE | No |
-| Any open, `counter_used = false` | One asked fee > max | single ASK amount > max | COUNTER_MAX | `COUNTER_MAX` at exactly max; `counter_used = true` | AWAITING_COUNTER_RESPONSE | No |
+| Any open, `counter_used = false` | One asked fee > max, gap ≤ 15% or ≥ 40%, or two step offers already made | single ASK amount > max | COUNTER_MAX (gap CLOSE / DIRECT / AFTER_STEPS) | `COUNTER_MAX` at exactly max; `counter_used = true` | AWAITING_COUNTER_RESPONSE | No |
+| Any open, `counter_used = false`, `step_offers_used < 2` | One asked fee > max, gap between 15% and 40% | single ASK amount > max | STEP_OFFER | `STEP_OFFER` halfway from current offer to max (₹500 steps); `step_offers_used + 1`; `current_offer_paise` updated | AWAITING_COUNTER_RESPONSE | No |
+| AWAITING_COUNTER_RESPONSE, `counter_used = false` | Rejects the step offer, no new amount | `negatesOffer = true` | STEP_OFFER (next rung) or COUNTER_MAX (AFTER_STEPS) | next rung or the maximum | AWAITING_COUNTER_RESPONSE | No |
 | Any open, `counter_used = true` | Asked fee > max again | single ASK amount > max | POLITE_DECLINE | `POLITE_DECLINE` | DECLINED ("asked above the approved maximum after the maximum offer") | Yes |
-| AWAITING_COUNTER_RESPONSE | Rejects the maximum, no new amount | `negatesOffer = true` | POLITE_DECLINE | `POLITE_DECLINE` | DECLINED ("did not accept the maximum offer") | Yes |
+| AWAITING_COUNTER_RESPONSE, `counter_used = true` | Rejects the maximum, no new amount | `negatesOffer = true` | POLITE_DECLINE | `POLITE_DECLINE` | DECLINED ("did not accept the maximum offer") | Yes |
 | Any open | Factual question the brief answers | deadline / deliverables / fee / campaign / product question | ANSWER | `ANSWER` from brief fields + current offer | AWAITING_OFFER_ACCEPTANCE (from first-reply) or unchanged | No |
 | Any open, `clarification_used = false` | Unclear / conditional / multiple amounts / scope change / hedge / interest only | reason string | CLARIFY | `CLARIFY` restating work and fee; `clarification_used = true` | AWAITING_CLARIFICATION | No |
 | Any open, `clarification_used = true` | Unclear again | reason string | DECLINE_UNCLEAR | none | DECLINED ("still unclear after clarification: …") | Yes |
@@ -47,5 +49,6 @@ States (`src/server/engine/types.ts`): open = `QUEUED`, `AWAITING_FIRST_REPLY`, 
 | Flag | Set by | Effect when already set |
 |---|---|---|
 | `counter_used` | COUNTER_MAX | later over-cap ask → POLITE_DECLINE |
+| `step_offers_used` (0–2) | STEP_OFFER | at 2, the next over-cap ask or "no" → COUNTER_MAX |
 | `clarification_used` | CLARIFY | later unclear reply → DECLINE_UNCLEAR |
 | `reminder_used` | reminder job | no second reminder |

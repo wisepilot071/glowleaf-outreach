@@ -75,6 +75,8 @@ export function buildMime(e: OutboundEmail, messageId: string): string {
     `To: ${e.to}`,
     `Subject: ${encodeHeader(e.subject)}`,
     `Message-ID: ${messageId}`,
+    // Gmail replaces Message-ID on send; this header survives in the Sent copy and identifies the logical send.
+    `X-Glowleaf-Key: ${e.idempotencyKey}`,
     ...(e.replyTo ? [`Reply-To: ${e.replyTo}`] : []),
     ...Object.entries(e.headers ?? {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
     "MIME-Version: 1.0",
@@ -168,8 +170,8 @@ export class GmailTransport implements MailTransport {
     let res: Response;
     try {
       // Reconcile first: if an earlier attempt was accepted (e.g. timed out after submit), do not send again.
-      const prior = await this.findSent(messageId);
-      if (prior) return { ok: true, providerId: prior.id, threadRef: prior.threadId, rfcMessageId: messageId };
+      const prior = await this.findSent(e);
+      if (prior) return { ok: true, providerId: prior.id, threadRef: prior.threadId, rfcMessageId: prior.rfcMessageId ?? messageId };
       res = await this.api("/messages/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,11 +183,16 @@ export class GmailTransport implements MailTransport {
     }
     const text = await res.text().catch(() => "");
     if (res.ok) {
+      let j: { id?: string; threadId?: string } = {};
       try {
-        const j = JSON.parse(text) as { id?: string; threadId?: string };
-        if (j.id) return { ok: true, providerId: j.id, threadRef: j.threadId ?? null, rfcMessageId: messageId };
+        j = JSON.parse(text) as { id?: string; threadId?: string };
       } catch {
         /* fall through */
+      }
+      if (j.id) {
+        // Store the Message-ID Gmail actually used, so replies from any mail client match by References.
+        const real = await this.headersOf(j.id).then((h) => h["message-id"] ?? null).catch(() => null);
+        return { ok: true, providerId: j.id, threadRef: j.threadId ?? null, rfcMessageId: real ?? messageId };
       }
       return { ok: false, kind: "uncertain", error: `accepted without an id: ${text.slice(0, 200)}` };
     }
@@ -195,13 +202,28 @@ export class GmailTransport implements MailTransport {
     return { ok: false, kind: "permanent", error: detail };
   }
 
-  /** Looks up a message we sent by its Message-ID (rfc822msgid search in Sent). */
-  private async findSent(messageId: string): Promise<{ id: string; threadId: string } | null> {
-    const q = encodeURIComponent(`in:sent rfc822msgid:${messageId.replace(/[<>]/g, "")}`);
-    const res = await this.api(`/messages?q=${q}&maxResults=1`);
+  /**
+   * Finds an earlier accepted attempt of the same logical send among recent Sent mail to the
+   * same recipient, by the X-Glowleaf-Key header (Gmail rewrites Message-ID, so that cannot be used).
+   */
+  private async findSent(e: OutboundEmail): Promise<{ id: string; threadId: string; rfcMessageId: string | null } | null> {
+    const q = encodeURIComponent(`in:sent to:${e.to} newer_than:3d`);
+    const res = await this.api(`/messages?q=${q}&maxResults=20`);
     if (!res.ok) return null;
     const j = (await res.json()) as { messages?: { id: string; threadId: string }[] };
-    return j.messages?.[0] ?? null;
+    for (const m of j.messages ?? []) {
+      const h = await this.headersOf(m.id);
+      if (h["x-glowleaf-key"] === e.idempotencyKey) return { id: m.id, threadId: m.threadId, rfcMessageId: h["message-id"] ?? null };
+    }
+    return null;
+  }
+
+  /** Selected headers of one message (lower-cased names). */
+  private async headersOf(id: string): Promise<Record<string, string>> {
+    const res = await this.api(`/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=X-Glowleaf-Key`);
+    if (!res.ok) throw new Error(`Gmail metadata ${res.status}`);
+    const j = (await res.json()) as { payload?: { headers?: { name: string; value: string }[] } };
+    return Object.fromEntries((j.payload?.headers ?? []).map((x) => [x.name.toLowerCase(), x.value]));
   }
 
   async listInboxIds(): Promise<string[]> {

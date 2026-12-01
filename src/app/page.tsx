@@ -7,7 +7,7 @@ const JOURNEY = [
   {
     when: "Replies",
     title: "Negotiated within your limits",
-    body: "Fees up to the approved maximum are agreed. Above it, the maximum is offered once. Exclusivity or paid-ad requests come to you as ESCALATION [INV-…].",
+    body: "Fees up to each creator’s approved maximum are agreed. Above it, Glowleaf raises its offer step by step, then offers the maximum once. Exclusivity or paid-ad requests come to you as ESCALATION [INV-…].",
   },
   { when: "+45 min", title: "One gentle reminder", body: "Only to creators who haven’t replied yet." },
   { when: "≤ 2 h", title: "One report", body: "Creator outreach summary, a line for every invitation. Sooner if everyone has answered." },

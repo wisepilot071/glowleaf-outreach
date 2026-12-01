@@ -67,13 +67,16 @@ describe("slice 6: retries, replays and races", () => {
 
   it("restart after the counter: state survives and the counter is never repeated", async () => {
     const r = await start();
-    await reply(h, r.accessToken, "INV-001", "I want 18k");
+    await reply(h, r.accessToken, "INV-001", "I want 18k"); // raised offer ₹12,000
     // "Restart": a fresh context on the same database.
-    const ctx2 = { ...h.ctx };
-    await processDue(ctx2);
-    await reply(h, r.accessToken, "INV-001", "Make it 16k then");
+    await processDue({ ...h.ctx });
+    await reply(h, r.accessToken, "INV-001", "Make it 16k then"); // small gap → the maximum, once
+    expect((await state(h, r.accessToken, "INV-001")).state).toBe("AWAITING_COUNTER_RESPONSE");
+    await processDue({ ...h.ctx });
+    await reply(h, r.accessToken, "INV-001", "Still 16k please");
     expect((await state(h, r.accessToken, "INV-001")).state).toBe("DECLINED");
-    expect(h.mail.to("riya@creators.test").filter((m) => m.text.includes("The most Glowleaf can offer"))).toHaveLength(1);
+    expect(h.mail.to("riya@creators.test").filter((m) => m.text.includes("Glowleaf can offer ₹14,000"))).toHaveLength(1);
+    expect(h.mail.to("riya@creators.test").filter((m) => m.text.includes("raise the fee to ₹12,000"))).toHaveLength(1);
   });
 
   it("transient outbound failure is retried with backoff and the same idempotency key", async () => {

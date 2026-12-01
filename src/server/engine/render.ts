@@ -96,24 +96,67 @@ export function renderOffer(b: Brief, fee: Paise, sig = DEFAULT_SIGNATURE): Rend
 }
 
 /**
- * The single counter at the approved maximum. Acknowledges the creator's own figure,
- * explains truthfully that this is the full approved budget, and keeps the yes easy.
- * When the gap is small (≤ 15% above the maximum) it says so.
+ * An intermediate counter-offer on the way to the maximum: thanks the creator for their figure,
+ * raises the fee honestly (never claims it is the final budget) and keeps the yes easy.
  */
-export function renderCounterMax(b: Brief, max: Paise, sig = DEFAULT_SIGNATURE, askedPaise?: Paise | null): Rendered {
-  const close = askedPaise != null && askedPaise <= Math.round(max * 1.15);
+export function renderStepOffer(b: Brief, fee: Paise, step: 1 | 2, sig = DEFAULT_SIGNATURE, askedPaise?: Paise | null): Rendered {
   const ack =
-    askedPaise == null
-      ? "Thank you for sharing your rate with us."
-      : close
-        ? `Thank you for sharing your rate of ${formatInr(askedPaise)}. We're very close.`
-        : `Thank you for sharing your rate of ${formatInr(askedPaise)}. We understand and respect the value you bring to every collaboration.`;
+    step === 2
+      ? `Thank you for coming back to us, and for your patience while we work this out together.`
+      : askedPaise != null
+        ? `Thank you for sharing your rate of ${formatInr(askedPaise)}, and for being so open with us. We really value the care you put into your work.`
+        : `Thank you for letting us know, and for being so open with us. We really value the care you put into your work.`;
+  const move =
+    step === 1
+      ? `We've gone back to our budget and we'd like to meet you part of the way: ${sig.brandName} can raise the fee to ${packageLine(b, fee)}.`
+      : `We've taken another careful look and we'd like to stretch further for you: ${sig.brandName} can now offer ${packageLine(b, fee)}.`;
   return {
     subject: creatorSubject(b),
     body:
-      `Hi ${firstName(b.creatorName)},\n\n` +
-      `${ack} The most ${sig.brandName} can offer for this campaign is ${packageLine(b, max)}. That is the full budget approved for this collaboration, so it is our best offer.\n\n` +
-      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(max)} ${EASY_YES}\n\n` +
+      `Hi ${firstName(b.creatorName)},
+
+` +
+      `${ack} ${move}
+
+` +
+      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(fee)} ${EASY_YES}
+
+` +
+      footer(sig),
+  };
+}
+
+/**
+ * The single offer at the approved maximum. Close gap: warm "we're nearly there";
+ * after step offers: "we've stretched as far as we can"; otherwise respectful and direct.
+ * Always says truthfully that this is the full approved budget.
+ */
+export function renderCounterMax(
+  b: Brief,
+  max: Paise,
+  sig = DEFAULT_SIGNATURE,
+  askedPaise?: Paise | null,
+  gap: "CLOSE" | "DIRECT" | "AFTER_STEPS" = askedPaise != null && askedPaise <= Math.round(max * 1.15) ? "CLOSE" : "DIRECT",
+): Rendered {
+  const rate = askedPaise != null ? ` of ${formatInr(askedPaise)}` : "";
+  const lead =
+    gap === "CLOSE"
+      ? `Thank you so much for sharing your rate${rate}. We're really close, and we'd love to make this work with you, so we've gone to the very top of our budget: ${sig.brandName} can offer ${packageLine(b, max)}.`
+      : gap === "AFTER_STEPS"
+        ? `Thank you for your patience while we worked on this${askedPaise != null ? `, and for sharing your rate${rate}` : ""}. We've stretched as far as we possibly can: ${sig.brandName} can offer ${packageLine(b, max)}.`
+        : `Thank you for sharing your rate${rate}. We understand and respect the value you bring to every collaboration. The most ${sig.brandName} can offer for this campaign is ${packageLine(b, max)}.`;
+  return {
+    subject: creatorSubject(b),
+    body:
+      `Hi ${firstName(b.creatorName)},
+
+` +
+      `${lead} That is the full budget approved for this collaboration, so it is our best offer.
+
+` +
+      `We'd genuinely love to have you on ${b.campaign}. ${confirmQuestion(max)} ${EASY_YES}
+
+` +
       footer(sig),
   };
 }

@@ -18,7 +18,7 @@ Pair with `glowleaf-email-negotiation` (how replies are read) and `glowleaf-reli
 
 ## The invitation record
 
-Each invitation carries: invite ID (visible, may recur across runs), internal UUID, run ID, creator ID/name/email, campaign, deliverables, posting deadline (`YYYY-MM-DD` calendar date), optional product/brief/exclusivity/usage terms, standard fee and maximum fee in **integer paise** (INR × 100), responsible manager email, current offer, accepted fee + evidence, and three one-time allowances: `counter_used`, `clarification_used`, `reminder_used`. Schema: `migrations/001_init.sql`.
+Each invitation carries: invite ID (visible, may recur across runs), internal UUID, run ID, creator ID/name/email, campaign, deliverables, posting deadline (`YYYY-MM-DD` calendar date), optional product/brief/exclusivity/usage terms, standard fee and maximum fee in **integer paise** (INR × 100), responsible manager email, current offer, accepted fee + evidence, three one-time allowances: `counter_used`, `clarification_used`, `reminder_used`, and `step_offers_used` (0–2 raised offers before the maximum, migration `005_step_offers.sql`). Schema: `migrations/001_init.sql`.
 
 ## Non-negotiable invariants
 
@@ -50,8 +50,8 @@ Evaluate in this order; the first matching rule wins:
 8. Clear yes to the one current offer → `CONFIRM` (ACCEPTED_OFFER).
 9. Explicit commitment for an exact fee ≤ max → `CONFIRM` (COMMITTED_AMOUNT) + agreement email.
 10. Asked fee ≤ max → `OFFER` that exact fee; wait for a yes.
-11. Asked fee > max, counter unused → `COUNTER_MAX` at exactly the maximum.
-12. Asked fee > max after the counter (or rejects the maximum) → `POLITE_DECLINE` → DECLINED.
+11. Asked fee > max, counter unused → the negotiation ladder (`negotiateTowardMax`): ask ≤ 15% above max → `COUNTER_MAX` now (gap CLOSE, extra-warm wording); ask ≥ 40% above max → `COUNTER_MAX` now (gap DIRECT); in between → `STEP_OFFER` halfway from the current offer to the max (rounded down to ₹500), at most two, then `COUNTER_MAX` (gap AFTER_STEPS). A plain "no" to a step offer takes the next rung.
+12. Asked fee > max after the maximum counter (or rejects the maximum) → `POLITE_DECLINE` → DECLINED.
 13. Factual question the brief answers → `ANSWER`.
 14. Anything else unclear → `CLARIFY` if the allowance is unused, otherwise `DECLINE_UNCLEAR` → DECLINED.
 

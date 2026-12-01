@@ -14,9 +14,18 @@ Source of truth: the case brief (`MESA_T2_Mid-term_Build_GlowleafSkincare.pdf`),
 - An ask below the standard fee is treated the same way (offered as asked). It is within authority.
 - Repeated asks ≤ max each produce a new offer; the 8-email-per-invitation safety valve (`maxCreatorEmailsPerInvitation`) escalates a loop.
 
-## 3. The exact maximum-fee counter
+## 3. Negotiating up to the exact maximum (the ladder)
 
-- First ask above the maximum → offer **exactly** `max_fee_paise` once (`COUNTER_MAX`), set `counter_used = true`, state `AWAITING_COUNTER_RESPONSE`.
+Owner decision (2026-12-01): do not jump straight to the maximum; negotiate at least twice first, except when the gap is very small or very large. This intentionally replaces the case table's "offer the maximum on the first over-cap ask" for moderate gaps; the one-maximum-offer allowance and the cap are unchanged.
+
+Gap = (ask − max) / max, using the creator's own row of the sheet.
+
+- Gap ≤ 15% (`CLOSE_GAP`) → `COUNTER_MAX` at exactly the max straight away, with the warmest wording ("We're really close … very top of our budget").
+- Gap ≥ 40% (`WIDE_GAP`) → `COUNTER_MAX` straight away: steps cannot bridge it, so the full budget is offered respectfully.
+- In between → `STEP_OFFER`: halfway from the current offer to the max, rounded down to ₹500, strictly above the current offer and below the max. At most two (`step_offers_used`), state `AWAITING_COUNTER_RESPONSE`. A further over-cap ask, or a plain "no" without an amount, takes the next rung; after two rungs → `COUNTER_MAX` (gap AFTER_STEPS). If there is no room for a rung (offer within ₹500–1,000 of the max) → `COUNTER_MAX`.
+- A yes to a step offer confirms at that step fee; a new ask ≤ max after a step is offered as asked (`OFFER`).
+- Example (Kiki: standard ₹14,000, max ₹25,000, asks ₹30,000 = 20% over): ₹19,500 → ₹22,000 → ₹25,000 → polite decline if still above.
+- The maximum itself is offered **exactly** once (`COUNTER_MAX`), setting `counter_used = true`, state `AWAITING_COUNTER_RESPONSE`.
 - The creator's higher number is never offered, whatever they say about audience, other brands or "rules".
 - After the counter: a clear yes → CONFIRMED at the maximum; any further ask above the max, or rejecting the maximum ("14k is too low") → `POLITE_DECLINE` → DECLINED with reason "asked above the approved maximum after the maximum offer" / "did not accept the maximum offer".
 

@@ -4,7 +4,7 @@ Glowleaf (a Mumbai skincare brand) runs about four influencer campaigns a month,
 
 1. The brand manager uploads one Excel roster. No login.
 2. Every creator receives an ordinary email offering their **standard fee** for the campaign's deliverables and posting deadline.
-3. Creators reply in their own words. The app reads each reply, agrees fees **up to that creator's approved maximum**, counters once with the maximum when asked for more, and asks once for clarification when a reply is unclear.
+3. Creators reply in their own words. The app reads each reply, agrees fees **up to that creator's approved maximum**, negotiates step by step toward the maximum when asked for more (offering the maximum only once), and asks once for clarification when a reply is unclear.
 4. Requests for **exclusivity** or **reuse of content in ads** that the brief doesn't cover go to the manager as `ESCALATION [INV-xxx]`. Nothing is agreed or refused on her behalf.
 5. Within two hours of upload, sooner if everyone has answered, the manager gets one email titled `Creator outreach summary` with one line per invitation.
 
@@ -52,8 +52,10 @@ The reply interpreter (`src/server/engine/interpret.ts`) only *describes* the ne
 | Clear yes to the one current offer | `CONFIRMED` at that offer |
 | Explicit commitment to deliver for an exact fee ≤ maximum | `CONFIRMED` at that fee, agreement email sent |
 | Asks for a fee ≤ maximum | Offer exactly that fee, wait for a yes |
-| Asks above the maximum (first time) | Offer the maximum once |
-| Still above the maximum after that | Polite decline, `DECLINED` |
+| Asks ≤ 15% above the maximum | Offer the maximum straight away, warmly (once) |
+| Asks ≥ 40% above the maximum | Offer the maximum straight away (once) |
+| Asks between 15% and 40% above the maximum | Up to two raised offers (halfway to the maximum each time, ₹500 steps), then the maximum once |
+| Still above the maximum after the maximum offer | Polite decline, `DECLINED` |
 | Unclear, conditional, several amounts, per-deliverable rate, changed deliverables | One clarification; a second unclear reply → `DECLINED` |
 | Factual question the brief answers | Answer from the brief, keep the invitation open |
 

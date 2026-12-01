@@ -18,6 +18,7 @@ function view(over: Partial<NegotiationView> = {}): NegotiationView {
     maxFeePaise: R(14000),
     currentOfferPaise: R(10000),
     counterUsed: false,
+    stepOffersUsed: 0,
     clarificationUsed: false,
     creatorReplied: false,
     brief: {
@@ -109,8 +110,11 @@ describe("glowleaf-domain-rules: the eight required commercial examples", () => 
   it("₹12,000 requested against a ₹14,000 maximum → offer ₹12,000", () => {
     expect(run("Can you do ₹12,000?").d).toMatchObject({ type: "OFFER", feePaise: R(12000) });
   });
-  it("₹18,000 requested against a ₹14,000 maximum → one counter at exactly ₹14,000, then polite decline", () => {
-    expect(run("I need ₹18,000 for this.").d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(14000) });
+  it("₹18,000 requested against a ₹14,000 maximum → raised offers ₹12,000 then ₹13,000, one counter at exactly ₹14,000, then polite decline", () => {
+    expect(run("I need ₹18,000 for this.").d).toMatchObject({ type: "STEP_OFFER", feePaise: R(12000), step: 1 });
+    const step1 = { state: "AWAITING_COUNTER_RESPONSE" as InvitationState, currentOfferPaise: R(12000), stepOffersUsed: 1, creatorReplied: true };
+    expect(run("Still ₹18,000, sorry.", step1).d).toMatchObject({ type: "STEP_OFFER", feePaise: R(13000), step: 2 });
+    expect(run("Still ₹18,000, sorry.", { ...step1, currentOfferPaise: R(13000), stepOffersUsed: 2 }).d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(14000), gap: "AFTER_STEPS" });
     expect(run("Still ₹18,000, sorry.", afterCounter).d.type).toBe("POLITE_DECLINE");
   });
   it("₹14,000 accepted after the maximum counter", () => {

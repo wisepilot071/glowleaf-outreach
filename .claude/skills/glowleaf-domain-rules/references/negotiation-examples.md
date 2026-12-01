@@ -20,9 +20,12 @@ Invitation used throughout: `INV-001`, Riya Kapoor, Glow Serum Launch, 1 Reel an
 ## 3. ₹18,000 requested against a ₹14,000 maximum
 
 - Reply: "I need ₹18,000 for this."
-- Decision: COUNTER_MAX at exactly ₹14,000 ("The most Glowleaf can offer for this campaign is ₹14,000 …"). `counter_used = true`, state AWAITING_COUNTER_RESPONSE.
-- Never: offering ₹18,000, offering ₹16,000, or confirming ₹14,000 without a yes.
-- Follow-up "Still ₹18,000, sorry." → POLITE_DECLINE → DECLINED.
+- Gap: ₹18,000 is 28.6% above ₹14,000 (between 15% and 40%) → the ladder.
+- Decision: STEP_OFFER ₹12,000 (halfway from ₹10,000), state AWAITING_COUNTER_RESPONSE, `step_offers_used = 1`.
+- "Still ₹18,000, sorry." → STEP_OFFER ₹13,000 (`step_offers_used = 2`) → again → COUNTER_MAX exactly ₹14,000 ("We've stretched as far as we possibly can …"), `counter_used = true`.
+- Never: offering ₹18,000, any offer above ₹14,000, or confirming without a yes.
+- After the maximum, "Still ₹18,000, sorry." → POLITE_DECLINE → DECLINED.
+- Contrast: ₹16,000 (14.3% over) → COUNTER_MAX ₹14,000 at once, warmly; ₹20,000 (42.9% over) → COUNTER_MAX ₹14,000 at once.
 
 ## 4. ₹14,000 accepted after the maximum counter
 

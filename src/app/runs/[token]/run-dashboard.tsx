@@ -40,6 +40,7 @@ const KIND_LABEL: Record<string, string> = {
   OPENING: "Invitation",
   REMINDER: "Reminder",
   OFFER: "Offer",
+  STEP_OFFER: "Raised offer",
   COUNTER_MAX: "Maximum offer",
   CLARIFY: "Clarification",
   ANSWER: "Answer from brief",

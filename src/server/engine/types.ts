@@ -38,6 +38,8 @@ export interface NegotiationView {
   maxFeePaise: Paise;
   currentOfferPaise: Paise | null;
   counterUsed: boolean;
+  /** Intermediate counter-offers already made (0–2) before the one maximum offer. */
+  stepOffersUsed: number;
   clarificationUsed: boolean;
   creatorReplied: boolean;
   brief: Brief;
@@ -114,7 +116,8 @@ export type Decision =
   | { type: "DECLINE"; reason: string }
   | { type: "CONFIRM"; feePaise: Paise; evidence: string; basis: "ACCEPTED_OFFER" | "COMMITTED_AMOUNT" }
   | { type: "OFFER"; feePaise: Paise; reason: string }
-  | { type: "COUNTER_MAX"; feePaise: Paise; askedPaise: Paise }
+  | { type: "STEP_OFFER"; feePaise: Paise; askedPaise: Paise | null; step: 1 | 2 }
+  | { type: "COUNTER_MAX"; feePaise: Paise; askedPaise: Paise | null; gap: "CLOSE" | "DIRECT" | "AFTER_STEPS" }
   | { type: "POLITE_DECLINE"; askedPaise: Paise; reason: string }
   | { type: "CLARIFY"; reason: string }
   | { type: "DECLINE_UNCLEAR"; reason: string }

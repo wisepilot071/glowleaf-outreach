@@ -63,13 +63,15 @@ export function decide(v: NegotiationView, o: Observation): Decision {
       return { type: "CONFIRM", feePaise: ask, evidence: o.evidence, basis: "COMMITTED_AMOUNT" };
     }
     if (ask <= v.maxFeePaise) return { type: "OFFER", feePaise: ask, reason: "creator asked for a fee within the approved maximum" };
-    if (!v.counterUsed) return { type: "COUNTER_MAX", feePaise: v.maxFeePaise, askedPaise: ask };
+    if (!v.counterUsed) return negotiateTowardMax(v, ask);
     return { type: "POLITE_DECLINE", askedPaise: ask, reason: "asked above the approved maximum after the maximum offer" };
   }
 
   if (o.factualQuestion && !o.unansweredQuestion) return { type: "ANSWER", topic: o.factualQuestion };
   if (o.negatesOffer) {
     if (v.state === "AWAITING_COUNTER_RESPONSE") {
+      // Turned down a step offer without naming a fee: take the next step up (or the maximum).
+      if (!v.counterUsed) return negotiateTowardMax(v, null);
       return { type: "POLITE_DECLINE", askedPaise: v.maxFeePaise, reason: "did not accept the maximum offer" };
     }
     return unclear("the creator did not accept the fee but named no amount");
@@ -77,6 +79,43 @@ export function decide(v: NegotiationView, o: Observation): Decision {
   if (o.interestOnly) return unclear("the creator is interested but did not accept the fee");
   if (o.unansweredQuestion) return unclear("the creator asked something the brief does not answer");
   return unclear("the reply does not clearly accept or decline");
+}
+
+/** Ask at most this share above the maximum: the gap is small, so offer the maximum at once, warmly. */
+export const CLOSE_GAP = 0.15;
+/** Ask at least this share above the maximum: steps cannot bridge it, so offer the maximum at once. */
+export const WIDE_GAP = 0.4;
+/** Intermediate counter-offers made before the one maximum offer when the gap is in between. */
+export const MAX_STEP_OFFERS = 2;
+/** Step offers are rounded down to whole ₹500. */
+const STEP_ROUNDING_PAISE = 50_000;
+
+/**
+ * The creator wants more than the approved maximum (or turned down a step offer).
+ * Close gap → the maximum now, kindly. Wide gap → the maximum now, as the full budget.
+ * In between → up to two step offers, each halfway from the current offer to the maximum,
+ * and only then the maximum. Every step is strictly between the current offer and the maximum.
+ */
+export function negotiateTowardMax(v: NegotiationView, askedPaise: Paise | null): Decision {
+  const max = v.maxFeePaise;
+  if (askedPaise != null && askedPaise <= Math.round(max * (1 + CLOSE_GAP))) {
+    return { type: "COUNTER_MAX", feePaise: max, askedPaise, gap: "CLOSE" };
+  }
+  if (askedPaise != null && askedPaise >= Math.round(max * (1 + WIDE_GAP))) {
+    return { type: "COUNTER_MAX", feePaise: max, askedPaise, gap: "DIRECT" };
+  }
+  const step = v.stepOffersUsed < MAX_STEP_OFFERS ? nextStepOffer(v.currentOfferPaise ?? v.standardFeePaise, max) : null;
+  if (step == null) {
+    return { type: "COUNTER_MAX", feePaise: max, askedPaise, gap: v.stepOffersUsed > 0 ? "AFTER_STEPS" : "DIRECT" };
+  }
+  return { type: "STEP_OFFER", feePaise: step, askedPaise, step: (v.stepOffersUsed + 1) as 1 | 2 };
+}
+
+/** Halfway from the current offer to the maximum, rounded down to ₹500; null when there is no room for a step. */
+export function nextStepOffer(currentPaise: Paise, maxPaise: Paise): Paise | null {
+  const raw = currentPaise + (maxPaise - currentPaise) / 2;
+  const rounded = Math.floor(raw / STEP_ROUNDING_PAISE) * STEP_ROUNDING_PAISE;
+  return rounded > currentPaise && rounded < maxPaise ? rounded : null;
 }
 
 function uniq<T>(xs: T[]): T[] {
@@ -100,6 +139,13 @@ export function assertDecisionAllowed(v: NegotiationView, d: Decision): void {
     case "OFFER":
       if (!(d.feePaise > 0 && d.feePaise <= cap)) throw new InvariantViolation(`offer ${d.feePaise} exceeds maximum ${cap}`);
       break;
+    case "STEP_OFFER": {
+      if (v.counterUsed) throw new InvariantViolation("step offer after the maximum offer");
+      if (v.stepOffersUsed >= MAX_STEP_OFFERS) throw new InvariantViolation("step offers already used");
+      const floor = v.currentOfferPaise ?? v.standardFeePaise;
+      if (!(d.feePaise > floor && d.feePaise < cap)) throw new InvariantViolation(`step offer ${d.feePaise} must be above ${floor} and below the maximum ${cap}`);
+      break;
+    }
     case "COUNTER_MAX":
       if (v.counterUsed) throw new InvariantViolation("maximum counter already used");
       if (d.feePaise !== cap) throw new InvariantViolation("counter must be exactly the approved maximum");
