@@ -153,6 +153,7 @@ export function briefOf(inv: InvitationRow): Brief {
   return {
     inviteId: inv.invite_id,
     creatorName: inv.creator_name,
+    niche: inv.niche,
     campaign: inv.campaign,
     deliverables: inv.deliverables,
     postDeadline: inv.post_deadline,

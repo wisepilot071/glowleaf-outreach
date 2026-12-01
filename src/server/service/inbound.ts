@@ -355,7 +355,7 @@ async function applyDecision(
     }
     case "COUNTER_MAX": {
       await markMessage();
-      const id = await toCreator("COUNTER_MAX", renderCounterMax(brief, d.feePaise, sig), d.feePaise);
+      const id = await toCreator("COUNTER_MAX", renderCounterMax(brief, d.feePaise, sig, d.askedPaise), d.feePaise);
       await update(
         { ...replied, state: "AWAITING_COUNTER_RESPONSE", current_offer_paise: d.feePaise, current_offer_message_id: id, counter_used: true },
         `Asked ${formatInr(d.askedPaise)}; offered the maximum ${formatInr(d.feePaise)} once`,

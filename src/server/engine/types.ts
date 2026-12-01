@@ -20,6 +20,8 @@ export function isTerminal(s: string): s is Outcome {
 export interface Brief {
   inviteId: string;
   creatorName: string;
+  /** Creator niche from the roster (used only to personalise wording). */
+  niche?: string | null;
   campaign: string;
   deliverables: string;
   postDeadline: string;

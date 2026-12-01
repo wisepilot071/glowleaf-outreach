@@ -12,18 +12,21 @@ If you'd prefer not to hear from Glowleaf about collaborations, reply "stop" and
 
 ## Creator emails (subject always `[{invite_id}] {campaign}`)
 
+Tone: warm, confident partnerships manager. Persuasion only from true, roster-grounded facts: the creator's niche, their own quoted rate, the real deliverables/deadline, and the fact that the maximum is the full approved budget. Never: invented urgency or scarcity, claims about other creators, product facts not in the brief, or promises the system cannot keep. Every email ends with one low-friction step: `A quick "yes" is all we need, and we'll confirm everything straight away.` (`EASY_YES`). Preview all templates: `npx tsx scripts/preview-emails.ts`. Guarded by `tests/email-tone.test.ts`.
+
 | Kind | Function | Body core | Offer recorded |
 |---|---|---|---|
-| OPENING | `renderOpening` | "Hi {first}, Glowleaf would love to work with you on {campaign}. The fee is {fee} for {deliverables}, to be posted by {deadline}." [+ `Product:` / `Brief:` lines] "Can you confirm that you're happy to take this on for {fee}?" | standard fee |
-| REMINDER | `renderReminder` | "Just following up on Glowleaf's invitation for {campaign}: {fee} for {deliverables}, to be posted by {deadline}." + confirm question | current offer |
-| OFFER | `renderOffer` | "Thanks for getting back to us. Glowleaf can offer {fee} for …" + confirm question + "A simple yes is enough." | the asked fee |
-| COUNTER_MAX | `renderCounterMax` | "Thanks for letting us know. The most Glowleaf can offer for this campaign is {max} for …" + confirm question | exactly max |
-| CLARIFY | `renderClarify` | reason-specific lead ("We need one total fee for the whole package…" / "We can only offer the package as briefed…" / "We want to be sure we've understood you correctly.") + "Will you take on {deliverables}, to be posted by {deadline}, for {fee} in total? Please reply yes or no." | current offer |
-| ANSWER | `renderAnswer` / `renderAnswerTerms` | Answer from brief fields only (deadline, deliverables, fee, campaign/product — "The brief we have doesn't include further product details." when absent) or "On {topic}, the brief says: {verbatim term}", then recap + confirm question | current offer |
-| AGREEMENT | `renderAgreement` | "Thank you, that's confirmed: {fee} for {deliverables}, to be posted by {deadline}. The Glowleaf team will be in touch about next steps." | — |
-| POLITE_DECLINE | `renderPoliteDecline` | "Thank you for considering {campaign}. {max} is the most we can offer for this campaign, so we won't be able to go ahead this time. We'd be glad to work with you on a future campaign." | — |
+| OPENING | `renderOpening` | Case wording kept verbatim ("Glowleaf would love to work with you on {campaign}. The fee is {fee} for {deliverables}, to be posted by {deadline}.") + niche line when the roster has one ("Your {niche} content is a natural fit for this campaign, and we'd be excited to have you on board.") + optional `Product:`/`Brief:` + confirm question + EASY_YES | standard fee |
+| REMINDER | `renderReminder` | "Just following up on Glowleaf's invitation for {campaign}, in case it got buried in your inbox: {fee} for …" + "We'd really love to have you involved." + confirm question + EASY_YES | current offer |
+| OFFER | `renderOffer` | "Thanks for getting back to us, and for being clear about what works for you. Good news: Glowleaf can offer {fee} for …" + confirm question + EASY_YES | the asked fee |
+| COUNTER_MAX | `renderCounterMax(b, max, sig, askedPaise)` | Acknowledges the creator's own figure: ≤ 15% above max → "Thank you for sharing your rate of {ask}. We're very close."; otherwise "… We understand and respect the value you bring to every collaboration." Then "The most Glowleaf can offer for this campaign is {max} for … That is the full budget approved for this collaboration, so it is our best offer." + "We'd genuinely love to have you on {campaign}." + confirm question + EASY_YES | exactly max |
+| CLARIFY | `renderClarify` | "Thanks so much for your reply." + reason-specific lead + "Will you take on {deliverables}, to be posted by {deadline}, for {fee} in total? A quick "yes" or "no" is perfect." | current offer |
+| ANSWER | `renderAnswer` / `renderAnswerTerms` | "Great question." + answer from brief fields only, or "Thanks for asking." + "On {topic}, the brief says: {verbatim term}", then recap + confirm question + EASY_YES | current offer |
+| AGREEMENT | `renderAgreement` | "Wonderful, thank you, that's confirmed: {fee} for …" + "We're excited to have you on {campaign}. The Glowleaf team will be in touch about next steps." | — |
+| POLITE_DECLINE | `renderPoliteDecline` | "Thank you for being so open with us about your rate. {max} is the full budget we have for {campaign}, so we won't be able to go ahead together this time." + "We really appreciated the conversation and would be glad to work with you on a future Glowleaf campaign." | — |
 
-No acknowledgement is sent for OPT_OUT, DECLINE or DECLINE_UNCLEAR.
+Sign-off: "Warm regards,
+{SIGN_OFF}" followed by the opt-out line. No acknowledgement is sent for OPT_OUT, DECLINE or DECLINE_UNCLEAR.
 
 ## Manager emails
 
