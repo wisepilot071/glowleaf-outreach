@@ -53,6 +53,7 @@ Immediate acceptance, negotiate-then-accept, insists above the maximum twice, un
 | LIVE-003 | 1 Dec 2026 | Sent from the manager's Gmail; replies read from the inbox → CONFIRMED 10000, summary sent |
 | LIVE-004 | 1 Dec 2026 | Creator on a different Gmail asked ₹20,000 → one maximum offer ₹14,000 → accepted → CONFIRMED 14000 |
 | LIVE-005 | 1 Dec 2026 | Three creators: one asked above the maximum, was offered the ₹20,000 maximum, then insisted on ₹30,000. That reply was asked for clarification instead of being closed; fixed so it now ends in a polite decline (regression tests in `over-max-after-counter.test.ts`). Another creator asked ₹20,000 (within maximum) → offer → "YES" → CONFIRMED 20000 |
+| LIVE-006 | 1 Dec 2026 | Final check on the deployed fix: opening sent from Gmail, creator replied "Yes" from their inbox → CONFIRMED 10000, agreement email and `Creator outreach summary` (`LIVE-006 \| CONFIRMED \| 10000`) sent. Replies to earlier, removed campaigns in the same inbox were recognised as not belonging to any campaign and ignored |
 
 ## Interface checks
 
