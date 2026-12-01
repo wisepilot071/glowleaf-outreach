@@ -55,8 +55,9 @@ Status as of 2026-11-30 (97 vitest tests across 9 files: slices 1–7, webhook/r
 | Reminder after opt-out cancelled | slice4 "global opt-out during a pending reminder…" | Integration |
 | Every-minute scheduler in production | Neon function log `tick …: 200 in 643ms` (2026-11-29 18:43 UTC) | Live provider verified |
 | Live opening email | Resend accepted id `01a2289e-…` (LIVE-001) | Live provider verified |
-| Live reminder / summary to inbox | due 19:28 / 20:28 UTC on 2026-11-29 — confirm receipt | Not yet confirmed |
-| Live inbound reply round trip | blocked: send-only Resend key | Not verified |
+| Live reminder / summary (browser closed) | LIVE-001: reminder SENT 19:29 UTC, cutoff → NO_RESPONSE, summary `LIVE-001 \| NO_RESPONSE \| -` SENT 20:29:01 UTC (1 h 46 min after upload); Resend reports summary delivered | Live provider verified |
+| Live delivery webhook | LIVE-002 opening marked DELIVERED via signed Resend webhook (2026-12-01) | Live provider verified |
+| Live inbound reply round trip | LIVE-002 sent with Reply-To `reply+…@<receiving domain>.resend.app`; awaiting the owner's reply | Pending |
 
 ## Mixed campaign
 
