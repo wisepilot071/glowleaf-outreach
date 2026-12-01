@@ -45,8 +45,8 @@ export async function receiveInbound(ctx: Ctx, email: ReceivedEmail): Promise<In
   const id = newId();
   const ins = await ctx.db.query(
     `insert into messages (id, direction, kind, audience, dedupe_key, to_addr, from_addr, subject, body_text, rfc_message_id, in_reply_to,
-       references_hdr, provider_id, status, received_at, raw, created_at)
-     values ($1,'IN','REPLY','CREATOR',$2,$3,$4,$5,$6,$7,$8,$9,$10,'RECEIVED',$11,$12,$13)
+       references_hdr, provider_id, status, received_at, raw, created_at, thread_ref)
+     values ($1,'IN','REPLY','CREATOR',$2,$3,$4,$5,$6,$7,$8,$9,$10,'RECEIVED',$11,$12,$13,$14)
      on conflict (dedupe_key) do nothing returning id`,
     [
       id,
@@ -62,6 +62,7 @@ export async function receiveInbound(ctx: Ctx, email: ReceivedEmail): Promise<In
       email.receivedAt,
       JSON.stringify({ headers: email.headers, html: email.html ? email.html.slice(0, 200_000) : null, to: email.to, references: email.references }),
       now,
+      email.threadRef ?? null,
     ],
   );
   if (!ins.rows[0]) {
@@ -102,10 +103,19 @@ async function matchInvitation(q: Queryable, msg: MessageRow): Promise<Match> {
     if (inv.creator_email !== sender) return { invitation: null, method: "reply-address", reason: `sender ${sender} is not the creator on this thread` };
     return { invitation: inv, method: "reply-address" };
   }
+  // Provider conversation (Gmail threadId) recorded when Glowleaf sent into it.
+  if (msg.thread_ref) {
+    const r = await q.query("select * from invitations where thread_ref = $1", [msg.thread_ref]);
+    if (r.rows.length === 1) {
+      const inv = mapInvitation(r.rows[0]);
+      if (inv.creator_email !== sender) return { invitation: null, method: "thread", reason: `sender ${sender} is not the creator on this thread` };
+      return { invitation: inv, method: "thread" };
+    }
+  }
   const refs = [msg.in_reply_to, ...(msg.raw?.references ?? [])].filter((x): x is string => Boolean(x));
   if (refs.length) {
     const r = await q.query(
-      "select distinct invitation_id from messages where invitation_id is not null and rfc_message_id = any($1::text[]) and lower(from_addr) = $2",
+      "select distinct invitation_id from messages where invitation_id is not null and rfc_message_id = any($1::text[]) and (lower(from_addr) = $2 or lower(to_addr) = $2)",
       [refs, sender],
     );
     if (r.rows.length === 1) {

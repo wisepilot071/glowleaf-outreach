@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCtx, mailMode, testControlsEnabled } from "@/server/runtime";
+import { getCtx, testControlsEnabled } from "@/server/runtime";
 import { getRunView } from "@/server/service/view";
 
 export const runtime = "nodejs";
@@ -9,7 +9,8 @@ const HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollo
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const view = await getRunView(await getCtx(), token);
+  const ctx = await getCtx();
+  const view = await getRunView(ctx, token);
   if (!view) return NextResponse.json({ error: "No campaign run at this link." }, { status: 404, headers: HEADERS });
-  return NextResponse.json({ ...view, mailMode: mailMode(), testControls: testControlsEnabled() }, { headers: HEADERS });
+  return NextResponse.json({ ...view, mailMode: ctx.transport.name, testControls: testControlsEnabled() }, { headers: HEADERS });
 }

@@ -80,11 +80,18 @@ export async function dispatchOutbox(ctx: Ctx, limit = 25): Promise<DispatchRepo
       if (allowed && !allowed.includes(msg.to_addr.toLowerCase())) {
         result = { ok: false, kind: "permanent", error: "recipient is not in EMAIL_ALLOWED_RECIPIENTS (live-test safety list)" };
       } else {
+        // Mailbox transports (Gmail) send as the connected account and receive replies in its inbox,
+        // continuing the invitation's provider thread when one exists.
+        const mailboxMode = Boolean(ctx.transport.mailbox);
+        const threadRef = mailboxMode && msg.invitation_id
+          ? ((await ctx.db.query<{ thread_ref: string | null }>("select thread_ref from invitations where id = $1", [msg.invitation_id])).rows[0]?.thread_ref ?? null)
+          : null;
         result = await ctx.transport.send({
           idempotencyKey: `glowleaf-${msg.id}`,
-          from: msg.from_addr,
+          from: mailboxMode ? ctx.config.mailFrom : msg.from_addr,
           to: msg.to_addr,
-          replyTo: msg.reply_to ?? undefined,
+          replyTo: mailboxMode ? undefined : (msg.reply_to ?? undefined),
+          threadRef,
           subject: msg.subject,
           text: msg.body_text,
           headers: {
@@ -96,7 +103,13 @@ export async function dispatchOutbox(ctx: Ctx, limit = 25): Promise<DispatchRepo
       const after = ctx.clock.now();
       if (result.ok) {
         await ctx.db.tx(async (q) => {
-          await q.query("update messages set status = 'SENT', provider_id = $2, sent_at = $3, last_error = null, locked_until = null where id = $1", [msg.id, result.providerId, after]);
+          await q.query(
+            "update messages set status = 'SENT', provider_id = $2, sent_at = $3, last_error = null, locked_until = null, thread_ref = coalesce($4, thread_ref), rfc_message_id = coalesce($5, rfc_message_id) where id = $1",
+            [msg.id, result.providerId, after, result.threadRef ?? null, result.rfcMessageId ?? null],
+          );
+          if (result.threadRef && msg.invitation_id && msg.audience === "CREATOR") {
+            await q.query("update invitations set thread_ref = coalesce(thread_ref, $2) where id = $1", [msg.invitation_id, result.threadRef]);
+          }
           if (msg.kind === "OPENING" && msg.invitation_id) {
             await q.query(
               "update invitations set state = 'AWAITING_FIRST_REPLY', last_action = 'Opening email sent; waiting for a reply', updated_at = $2, version = version + 1 where id = $1 and state = 'QUEUED'",

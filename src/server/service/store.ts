@@ -34,6 +34,7 @@ export interface InvitationRow {
   standard_fee_paise: number;
   max_fee_paise: number;
   reply_token: string;
+  thread_ref: string | null;
   state: InvitationState;
   current_offer_paise: number | null;
   current_offer_message_id: string | null;
@@ -124,6 +125,7 @@ export interface MessageRow {
   raw: { headers?: Record<string, string>; html?: string | null; to?: string[]; references?: string[] } | null;
   interpretation: unknown;
   match_method: string | null;
+  thread_ref: string | null;
   processed_at: Date | null;
   created_at: Date;
 }

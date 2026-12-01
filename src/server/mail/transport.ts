@@ -7,10 +7,12 @@ export interface OutboundEmail {
   subject: string;
   text: string;
   headers?: Record<string, string>;
+  /** Provider conversation id to continue (Gmail threadId), when known. */
+  threadRef?: string | null;
 }
 
 export type SendResult =
-  | { ok: true; providerId: string }
+  | { ok: true; providerId: string; threadRef?: string | null; rfcMessageId?: string | null }
   | { ok: false; kind: "transient" | "permanent" | "uncertain"; error: string };
 
 export interface ReceivedEmail {
@@ -25,11 +27,32 @@ export interface ReceivedEmail {
   inReplyTo: string | null;
   references: string[];
   receivedAt: Date;
+  /** Provider conversation id (Gmail threadId), when the provider has one. */
+  threadRef?: string | null;
+}
+
+export interface MailboxMeta {
+  id: string;
+  threadRef: string | null;
+  from: string;
+  subject: string;
+}
+
+/** A provider mailbox that the scheduler polls for replies (Gmail). */
+export interface MailboxReader {
+  /** Ids of inbox messages received since the mailbox was connected, newest first. */
+  listInboxIds(): Promise<string[]>;
+  getMeta(id: string): Promise<MailboxMeta>;
+  getFull(id: string): Promise<ReceivedEmail>;
 }
 
 export interface MailTransport {
   readonly name: string;
   send(email: OutboundEmail): Promise<SendResult>;
+  /** Present when replies are read by polling a mailbox instead of a webhook. */
+  readonly mailbox?: MailboxReader;
+  /** True when the provider confirms delivery with events (otherwise SENT is final). */
+  readonly deliveryEvents?: boolean;
 }
 
 /** "Riya <riya@x.com>" → "riya@x.com" (lower-cased). */

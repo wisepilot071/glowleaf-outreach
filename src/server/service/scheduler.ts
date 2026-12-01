@@ -3,11 +3,13 @@ import { isTerminal } from "../engine/types";
 import type { Ctx } from "./context";
 import { finalizeReadyRuns, finalizeRun } from "./finalize";
 import { processPendingInbound } from "./inbound";
+import { pollMailbox, type PollReport } from "./mailbox";
 import { dispatchOutbox, type DispatchReport } from "./outbox";
 import { briefOf, isSuppressed, loadInvitation, logEvent, mapInvitation, queueMessage, replyAddress, threadHeaders } from "./store";
 
 export interface TickReport {
   at: string;
+  mailbox: PollReport;
   inboundRetried: number;
   reminders: number;
   cutoffs: number;
@@ -21,6 +23,7 @@ export interface TickReport {
  * Timely replies already stored are processed before any timeout is applied.
  */
 export async function processDue(ctx: Ctx): Promise<TickReport> {
+  const mailbox = await pollMailbox(ctx); // replies for mailbox transports (Gmail); no-op otherwise
   const inboundRetried = await processPendingInbound(ctx);
   const reminders = await runDueReminders(ctx);
   const cutoffs = await runDueCutoffs(ctx);
@@ -30,6 +33,7 @@ export async function processDue(ctx: Ctx): Promise<TickReport> {
   const second = await dispatchOutbox(ctx);
   return {
     at: ctx.clock.now().toISOString(),
+    mailbox,
     inboundRetried,
     reminders,
     cutoffs,

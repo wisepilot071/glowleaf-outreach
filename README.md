@@ -130,6 +130,17 @@ Steps:
 3. **Email in and out (Resend).** In Resend, find the account's receiving address domain (Emails → Receiving → ⋯ → Receiving address, `<id>.resend.app`) and set it as `INBOUND_DOMAIN`. Create a webhook to `https://<app>/api/inbound/resend` for `email.received`, `email.delivered`, `email.bounced`, `email.complained`, `email.failed` and `email.delivery_delayed`, and set its signing secret as `RESEND_WEBHOOK_SECRET`. Use a full-access API key. To email real creators, verify a sending domain and set `MAIL_FROM` to it.
 4. Deploy (`vercel deploy --prod`), then upload a roster to check.
 
+## Gmail mode (Google OAuth)
+
+When `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY` are set and a mailbox is connected, the app sends every email **from that Gmail account** (so any creator address in the roster can be emailed) and reads creator replies **from its inbox**. Everything else — validation, negotiation rules, scheduler, escalations, summary — is unchanged.
+
+- **Connect**: either set `GOOGLE_REFRESH_TOKEN` (a token with `gmail.send` + `gmail.readonly` issued for the same client) or use **Connect Gmail** (`/api/google/connect`), which only accepts accounts in `GOOGLE_ALLOWED_ACCOUNTS`. Refresh and access tokens are stored AES-256-GCM encrypted in `mail_accounts`.
+- **Sending**: Gmail API `messages.send`; each invitation's follow-ups continue the same Gmail thread (`invitations.thread_ref`). Before sending, the app searches Sent for its own Message-ID so a send whose response was lost is not repeated.
+- **Receiving**: every scheduler tick polls the inbox (messages since connection). Only mail **in a known invitation thread or from a roster creator address** is fetched and stored; any other mail is skipped after a metadata check and only its id is remembered. The app's own sends that land in the inbox are skipped. Bounce notices from `mailer-daemon` in an invitation thread escalate that invitation as a delivery problem.
+- **Status**: the home page shows the masked sending address; if Google revokes the token, the account is marked `needs_reconnect` and sends retry until it is reconnected.
+- Gmail has no delivery events, so a sent email shows "accepted by mail provider", not "delivered".
+- Gmail sending limits apply (about 500/day for personal accounts, 2,000/day for Workspace).
+
 ## Code map
 
 ```

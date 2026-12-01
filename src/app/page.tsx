@@ -1,3 +1,4 @@
+import MailStatus from "./mail-status";
 import UploadPanel from "./upload-panel";
 
 export default function Home() {
@@ -35,6 +36,7 @@ export default function Home() {
               </span>
             </li>
           </ol>
+          <MailStatus />
         </aside>
       </div>
     </>

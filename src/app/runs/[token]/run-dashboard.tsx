@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { InvitationView, RunView, ThreadEntry } from "@/server/service/view";
 
-type Data = RunView & { mailMode: "resend" | "test"; testControls: boolean };
+type Data = RunView & { mailMode: "gmail" | "resend" | "test"; testControls: boolean };
 
 const IST_TIME = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 const IST_FULL = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
