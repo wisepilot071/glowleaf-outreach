@@ -115,8 +115,8 @@ function Row({ inv, flash }: { inv: InvitationView; flash: boolean }) {
           </button>
         </td>
         <td>
-          <div style={{ fontWeight: 600 }}>{inv.creatorName}</div>
-          <div className="muted tiny">{inv.creatorId}</div>
+          <div className="creator-name">{inv.creatorName}</div>
+          <div className="muted tiny mono">{inv.creatorId}</div>
         </td>
         <td>
           <div>{inv.campaign}</div>
@@ -126,13 +126,13 @@ function Row({ inv, flash }: { inv: InvitationView; flash: boolean }) {
         </td>
         <td className="small" style={{ minWidth: 200 }}>
           {inv.lastAction}
-          {inv.deliveryProblem && <div style={{ color: "var(--clay-ink)", marginTop: 4 }}>Delivery: {inv.deliveryProblem}</div>}
+          {inv.deliveryProblem && <div style={{ color: "#7a3218", marginTop: 4 }}>Delivery: {inv.deliveryProblem}</div>}
         </td>
         <td>
           <span className={pillClass(inv.state)}>{STATE_LABEL[inv.state] ?? inv.state}</span>
           {inv.terminal && inv.finalReason && <div className="muted tiny" style={{ marginTop: 4 }}>{inv.finalReason}</div>}
         </td>
-        <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{inv.acceptedFee ?? <span className="muted">—</span>}</td>
+        <td className="fee">{inv.acceptedFee ?? <span className="muted">—</span>}</td>
       </tr>
       {open && (
         <tr>
@@ -150,6 +150,74 @@ function Row({ inv, flash }: { inv: InvitationView; flash: boolean }) {
         </tr>
       )}
     </Fragment>
+  );
+}
+
+/** Committed spend from confirmed invitations (every confirmed fee is within its approved maximum by construction). */
+function DealValue({ data }: { data: Data }) {
+  const confirmed = data.invitations.filter((i) => i.state === "CONFIRMED" && i.acceptedFee);
+  const total = confirmed.reduce((sum, i) => sum + Number(String(i.acceptedFee).replace(/[^\d.]/g, "")), 0);
+  const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+  const rows = (["CONFIRMED", "DECLINED", "NO_RESPONSE", "ESCALATED"] as const).map((s) => [s, data.counts[s] ?? 0] as const);
+  return (
+    <div className="deal">
+      <span className="stat-label">Committed spend</span>
+      <div className="deal-value">₹{fmt.format(total)}</div>
+      <p className="deal-note">
+        {confirmed.length} creator{confirmed.length === 1 ? "" : "s"} confirmed, every fee within its approved limit.
+      </p>
+      <ul className="deal-rows">
+        {rows.map(([s, n]) => (
+          <li key={s}>
+            <span className={pillClass(s)}>{STATE_LABEL[s]}</span>
+            <span className="deal-n">{n}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Progress as a glass vial of serum: fills with the share of invitations that have an outcome. */
+function Vial({ done, total, pct }: { done: number; total: number; pct: number }) {
+  const height = 112; // inner liquid column height in the SVG
+  const fillY = 22 + height * (1 - pct / 100);
+  return (
+    <div className="vial-wrap" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} of ${total} invitations accounted for`}>
+      <svg className="vial" viewBox="0 0 92 150" aria-hidden="true">
+        <defs>
+          <clipPath id="vial-in">
+            <path d="M30 22 L 62 22 L 62 118 C 62 128, 55 134, 46 134 C 37 134, 30 128, 30 118 Z" />
+          </clipPath>
+          <linearGradient id="vial-liquid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F7D58F" />
+            <stop offset="1" stopColor="#B86F22" />
+          </linearGradient>
+          <linearGradient id="vial-glass" x1="0" x2="1">
+            <stop offset="0" stopColor="#F6F1E7" stopOpacity="0.22" />
+            <stop offset="0.3" stopColor="#F6F1E7" stopOpacity="0.04" />
+            <stop offset="1" stopColor="#F6F1E7" stopOpacity="0.16" />
+          </linearGradient>
+        </defs>
+        <rect x="26" y="8" width="40" height="14" rx="4" fill="#2E6A55" />
+        <g clipPath="url(#vial-in)">
+          <rect x="30" y="22" width="32" height="112" fill="#0E2A22" />
+          <rect className="fill" x="30" y={fillY} width="32" height="140" fill="url(#vial-liquid)" />
+          <rect x="30" y={fillY} width="32" height="1.5" fill="#FFF3D6" opacity={pct > 0 && pct < 100 ? 0.8 : 0} />
+        </g>
+        <path d="M30 22 L 62 22 L 62 118 C 62 128, 55 134, 46 134 C 37 134, 30 128, 30 118 Z" fill="url(#vial-glass)" stroke="#F6F1E7" strokeOpacity="0.35" strokeWidth="1.2" />
+        {[0.25, 0.5, 0.75].map((t) => (
+          <line key={t} x1="62" x2="68" y1={22 + height * (1 - t)} y2={22 + height * (1 - t)} stroke="#F6F1E7" strokeOpacity="0.3" />
+        ))}
+      </svg>
+      <div>
+        <div className="vial-count">
+          {done}
+          <small> / {total}</small>
+        </div>
+        <span className="vial-label">Accounted for</span>
+      </div>
+    </div>
   );
 }
 
@@ -184,11 +252,11 @@ function CheckNow({ data, token, onDone }: { data: Data; token: string; onDone: 
     ? `Inbox checked automatically every ${inbox.intervalMin} min and before each reminder or cutoff${inbox.lastCheck ? ` · last check ${IST_TIME.format(new Date(inbox.lastCheck))}` : ""}.`
     : "Replies are processed as they arrive.";
   return (
-    <div className="row-gap section" style={{ marginTop: 14 }}>
-      <button type="button" className="btn btn-quiet btn-small" onClick={run} disabled={busy} aria-describedby="check-help">
+    <div className="check-strip">
+      <button type="button" className="btn btn-ghost btn-small" onClick={run} disabled={busy} aria-describedby="check-help">
         {busy ? "Checking inbox…" : "Check for replies now"}
       </button>
-      <span id="check-help" className="muted small" role="status">
+      <span id="check-help" role="status">
         {msg ?? auto}
       </span>
     </div>
@@ -210,7 +278,7 @@ function TestControls({ data, token, onDone }: { data: Data; token: string; onDo
     onDone();
   }
   return (
-    <section className="testbar section" aria-labelledby="test-title">
+    <section className="testbar section on-dark" aria-labelledby="test-title">
       <h3 id="test-title">Test mode controls</h3>
       <p className="small muted" style={{ margin: "4px 0 12px" }}>
         Local only. Simulated replies go through the same inbound path as real email; the clock shifts the app&rsquo;s time.
@@ -314,18 +382,26 @@ export default function RunDashboard({ token }: { token: string }) {
 
   if (!data) {
     return error ? (
-      <div className="surface pad notice-error" role="alert">
-        <h1 style={{ fontSize: 28 }}>Run not found</h1>
-        <p>{error}</p>
-        <Link href="/" className="btn btn-primary">
+      <div className="lost" role="alert">
+        <p className="eyebrow">No run here</p>
+        <h1 className="run-title">
+          This link has <em>no campaign.</em>
+        </h1>
+        <p className="lede">{error}</p>
+        <Link href="/" className="btn btn-primary" style={{ marginTop: 26 }}>
           Upload a roster
         </Link>
       </div>
     ) : (
-      <div className="surface pad" aria-busy="true" aria-label="Loading campaign run">
-        <div className="skeleton" style={{ width: "40%", height: 28 }} />
-        <div className="skeleton" style={{ width: "70%", marginTop: 16 }} />
-        <div className="skeleton" style={{ width: "55%", marginTop: 10 }} />
+      <div className="loading" aria-busy="true" aria-label="Loading campaign run">
+        <div className="skeleton" style={{ width: 140, height: 12 }} />
+        <div className="skeleton" style={{ width: "min(520px, 80%)", height: 64, marginTop: 18, borderRadius: 12 }} />
+        <div className="skeleton" style={{ width: "min(360px, 60%)", height: 14, marginTop: 18 }} />
+        <div className="loading-row">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton" style={{ height: 70, borderRadius: 12 }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -338,62 +414,57 @@ export default function RunDashboard({ token }: { token: string }) {
 
   return (
     <div className="fade-in">
-      <div className="section-head">
+      <header className="run-head">
         <div>
-          <p className="brand-sub" style={{ margin: 0 }}>
-            {data.scope === "manager" ? `Your invitations · ${data.manager}` : "Campaign run"}
+          <p className="eyebrow" style={{ margin: "0 0 16px" }}>
+            {data.scope === "manager" ? `Your invitations · ${data.manager}` : complete ? "Campaign complete" : "Campaign running"}
           </p>
-          <h1 ref={headingRef} tabIndex={-1} style={{ fontSize: "clamp(26px, 4vw, 38px)", outline: "none" }}>
-            {complete ? "Every creator is accounted for." : "Outreach in progress"}
+          <h1 ref={headingRef} tabIndex={-1} className="run-title" style={{ outline: "none" }}>
+            {complete ? (
+              <>
+                Every creator, <em>accounted for.</em>
+              </>
+            ) : (
+              <>
+                Outreach <em>in progress</em>
+              </>
+            )}
           </h1>
-          <p className="muted small" style={{ margin: "6px 0 0" }}>
-            {data.fileName} · bookmark this page to come back to this run
-          </p>
+          <p className="run-meta">{data.fileName} · bookmark this page to come back to this run</p>
         </div>
-        <span className={complete ? "pill pill-confirmed" : "pill pill-open"} style={{ fontSize: 13 }}>
-          {complete ? "Complete" : "Running"}
-        </span>
-      </div>
+        <Vial done={done} total={data.invitationCount} pct={pct} />
+      </header>
 
       {data.mailMode === "test" && (
-        <div className="notice notice-info small section" style={{ marginTop: 16 }}>
-          Test mailbox: emails are recorded on this page but not delivered to real inboxes.
-        </div>
+        <div className="notice notice-info small notice-strip">Test mailbox: emails are recorded on this page but not delivered to real inboxes.</div>
       )}
       {error && (
-        <div className="notice notice-warn small" style={{ marginTop: 12 }} role="status">
+        <div className="notice notice-warn small notice-strip" role="status">
           {error}
         </div>
       )}
 
-      {data.scope === "run" && data.status !== "COMPLETE" && <CheckNow data={data} token={token} onDone={load} />}
-
       <div className="stats">
-        <div className="surface stat">
+        <div className="stat">
           <div className="stat-label">Uploaded</div>
           <div className="stat-value">{IST_TIME.format(new Date(data.receivedAt))}</div>
-          <div className="muted tiny">{IST_FULL.format(new Date(data.receivedAt))} IST</div>
+          <div className="tiny">{IST_FULL.format(new Date(data.receivedAt))} IST</div>
         </div>
-        <div className="surface stat">
+        <div className="stat">
           <div className="stat-label">Report due by</div>
           <div className="stat-value">{IST_TIME.format(new Date(data.deadlineAt))}</div>
-          <div className="muted tiny">reminder {IST_TIME.format(new Date(data.reminderAt))} · cutoff {IST_TIME.format(new Date(data.cutoffAt))}</div>
+          <div className="tiny">
+            reminder {IST_TIME.format(new Date(data.reminderAt))} · cutoff {IST_TIME.format(new Date(data.cutoffAt))}
+          </div>
         </div>
-        <div className="surface stat">
+        <div className="stat">
           <div className="stat-label">Invitations</div>
           <div className="stat-value">{data.invitationCount}</div>
-          <div className="muted tiny">{openCount ? `${openCount} still open` : "none open"}</div>
-        </div>
-        <div className="surface stat">
-          <div className="stat-label">Accounted for</div>
-          <div className="stat-value">
-            {done} / {data.invitationCount}
-          </div>
-          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Invitations with an outcome">
-            <span style={{ width: `${pct}%` }} />
-          </div>
+          <div className="tiny">{openCount ? `${openCount} still open` : "none open"}</div>
         </div>
       </div>
+
+      {data.scope === "run" && data.status !== "COMPLETE" && <CheckNow data={data} token={token} onDone={load} />}
 
       <div className="legend" aria-label="Outcomes so far">
         {counts.map(([s, n]) => (
@@ -407,23 +478,29 @@ export default function RunDashboard({ token }: { token: string }) {
       {complete && data.summaries.length > 0 && (
         <section className="section" aria-labelledby="summary-title">
           <div className="section-head">
-            <h2 id="summary-title">Creator outreach summary</h2>
-            {data.completedAt && <span className="muted small">all outcomes in at {IST_FULL.format(new Date(data.completedAt))} IST</span>}
+            <h2 id="summary-title">
+              The <em>report</em>
+            </h2>
+            {data.completedAt && <span className="run-meta" style={{ margin: 0 }}>all outcomes in at {IST_FULL.format(new Date(data.completedAt))} IST</span>}
           </div>
-          <div className="cards-2" style={{ marginTop: 10 }}>
+          <div className="cards-2" style={{ marginTop: 16 }}>
+            {data.summaries.length === 1 && <DealValue data={data} />}
             {data.summaries.map((s) => {
               const st = summaryState(s.status);
               return (
-                <div key={s.manager} className="surface pad" style={{ padding: 18 }}>
-                  <div className={`notice ${st.tone} small`} role="status">
+                <div key={s.manager} style={{ order: -1 }}>
+                  <div className={`notice ${st.tone} small notice-strip`} role="status" style={{ marginBottom: 12, marginTop: 0 }}>
                     <strong>{st.label}</strong> · {s.manager}
                     {s.sentAt && <> · {IST_FULL.format(new Date(s.sentAt))} IST</>}
                     {s.error && st.tone === "notice-error" && <div style={{ marginTop: 4 }}>{s.error}</div>}
                   </div>
-                  <div className="mono small muted" style={{ marginTop: 10 }}>
-                    Subject: {s.subject}
+                  <div className="receipt">
+                    <div className="receipt-head">
+                      <span>Subject: {s.subject}</span>
+                      <span>Glowleaf</span>
+                    </div>
+                    <pre className="summary">{s.body}</pre>
                   </div>
-                  <pre className="summary">{s.body}</pre>
                 </div>
               );
             })}
@@ -449,9 +526,11 @@ export default function RunDashboard({ token }: { token: string }) {
       )}
 
       <section className="section surface pad" aria-labelledby="inv-title">
-        <div className="section-head">
-          <h2 id="inv-title">Invitations</h2>
-          <span className="muted small">Select an invite ID to see the full conversation</span>
+        <div className="ledger-head">
+          <h2 id="inv-title">
+            The <em>ledger</em>
+          </h2>
+          <span className="muted small">Select an invite ID to read the whole conversation</span>
         </div>
         {data.invitations.length === 0 ? (
           <p className="muted">No invitations in this view.</p>

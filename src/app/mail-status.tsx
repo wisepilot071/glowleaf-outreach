@@ -39,10 +39,10 @@ export default function MailStatus() {
         </div>
       )}
       {s && (
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className="mail-line">
           {s.mode === "gmail" && s.account && s.status === "connected" && (
             <>
-              Emails go out from <strong style={{ color: "var(--ink)" }}>{s.account}</strong> (Gmail); creator replies are read from that inbox.
+              Emails go out from <strong>{s.account}</strong> (Gmail); creator replies are read from that inbox.
             </>
           )}
           {s.mode === "gmail" && s.status === "needs_reconnect" && (

@@ -1,44 +1,71 @@
+import HeroArt from "./hero-art";
 import MailStatus from "./mail-status";
 import UploadPanel from "./upload-panel";
+
+const JOURNEY = [
+  { when: "Now", title: "Invitations go out", body: "Each creator gets their standard fee, the deliverables and the posting deadline, with one simple question." },
+  {
+    when: "Replies",
+    title: "Negotiated within your limits",
+    body: "Fees up to the approved maximum are agreed. Above it, the maximum is offered once. Exclusivity or paid-ad requests come to you as ESCALATION [INV-…].",
+  },
+  { when: "+45 min", title: "One gentle reminder", body: "Only to creators who haven’t replied yet." },
+  { when: "≤ 2 h", title: "One report", body: "Creator outreach summary, a line for every invitation. Sooner if everyone has answered." },
+];
 
 export default function Home() {
   return (
     <>
-      <h1>Lock a campaign&rsquo;s creators in one upload.</h1>
-      <p className="lede">
-        Upload the roster and step away. Every creator is emailed their standard fee, replies are read and answered within each creator&rsquo;s approved limit, and you
-        get one report within two hours.
-      </p>
-      <div className="grid-upload">
-        <UploadPanel />
-        <aside className="surface pad" aria-labelledby="what-happens">
-          <h2 id="what-happens">What happens next</h2>
-          <ol className="steps">
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <p className="eyebrow rise" style={{ ["--d" as string]: "0ms" }}>
+            Creator outreach, handled
+          </p>
+          <h1 id="hero-title" className="display rise" style={{ ["--d" as string]: "80ms" }}>
+            Every creator,
+            <br />
+            <em>accounted for.</em>
+          </h1>
+          <p className="lede rise" style={{ ["--d" as string]: "160ms" }}>
+            Upload one roster and step away. Every creator is invited at their standard fee, replies are read and answered within each creator&rsquo;s approved limit, and
+            you receive one report within two hours.
+          </p>
+          <ul className="hero-facts rise" style={{ ["--d" as string]: "240ms" }} aria-label="Guarantees">
             <li>
-              <span className="when">Now</span>
-              <span>Each creator gets the standard fee, deliverables and posting deadline, with one question: can you confirm?</span>
+              <span className="fact-num">01</span> Standard fee first
             </li>
             <li>
-              <span className="when">Replies</span>
-              <span>
-                Fees up to the approved maximum are agreed. Above it, the maximum is offered once. Exclusivity or paid-ad requests come to you as{" "}
-                <span className="mono">ESCALATION [INV-…]</span>.
-              </span>
+              <span className="fact-num">02</span> Never above your limit
             </li>
             <li>
-              <span className="when">+45 min</span>
-              <span>One reminder to anyone who hasn&rsquo;t replied.</span>
+              <span className="fact-num">03</span> One report, ≤ 2 h
             </li>
-            <li>
-              <span className="when">≤ 2 h</span>
-              <span>
-                One email, <span className="mono">Creator outreach summary</span>, with a line for every invitation. Sooner if everyone has answered.
-              </span>
-            </li>
+          </ul>
+        </div>
+        <HeroArt />
+      </section>
+
+      <section className="workbench" aria-label="Start a campaign">
+        <div className="rise" style={{ ["--d" as string]: "320ms" }}>
+          <UploadPanel />
+        </div>
+        <aside className="journey rise" style={{ ["--d" as string]: "400ms" }} aria-labelledby="what-happens">
+          <h2 id="what-happens" className="journey-title">
+            What happens <em>next</em>
+          </h2>
+          <ol className="journey-list">
+            {JOURNEY.map((s) => (
+              <li key={s.when}>
+                <span className="node" aria-hidden="true" />
+                <span className="journey-when">{s.when}</span>
+                <span className="journey-name">{s.title}</span>
+                <span className="journey-body">{s.body}</span>
+              </li>
+            ))}
           </ol>
           <MailStatus />
         </aside>
-      </div>
+      </section>
     </>
   );
 }

@@ -74,7 +74,9 @@ export default function UploadPanel() {
   return (
     <section className="surface pad" aria-labelledby="upload-title">
       <div className="section-head">
-        <h2 id="upload-title">Upload campaign roster</h2>
+        <h2 id="upload-title">
+          Upload campaign <em>roster</em>
+        </h2>
         <a className="small" href="/glowleaf-roster-template.xlsx" download>
           Download template
         </a>
@@ -125,12 +127,19 @@ export default function UploadPanel() {
           </>
         ) : (
           <>
-            <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#285747" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 40 C 14 26, 24 16, 40 10 C 38 26, 28 36, 10 40 Z" />
-              <path d="M10 40 C 20 30, 30 20, 40 10" />
+            <svg width="54" height="54" viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <defs>
+                <linearGradient id="up-leaf" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0" stopColor="#285747" />
+                  <stop offset="1" stopColor="#3E7A63" />
+                </linearGradient>
+              </defs>
+              <path d="M10 40 C 14 26, 24 16, 40 10 C 38 26, 28 36, 10 40 Z" fill="url(#up-leaf)" />
+              <path d="M10 40 C 20 30, 30 20, 40 10" stroke="#FBF7EF" strokeWidth="1.6" />
+              <circle cx="38" cy="38" r="5" fill="#F0B85A" />
             </svg>
-            <span style={{ fontWeight: 600, fontSize: 16 }}>Drop the roster here, or choose a file</span>
-            <span className="muted small">Press Enter or Space to browse</span>
+            <span className="drop-title">Drop the roster here</span>
+            <span className="muted small">or choose a file · press Enter or Space to browse</span>
           </>
         )}
       </label>
