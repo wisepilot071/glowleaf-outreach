@@ -57,7 +57,7 @@ Status as of 2026-11-30 (97 vitest tests across 9 files: slices 1–7, webhook/r
 | Live opening email | Resend accepted id `01a2289e-…` (LIVE-001) | Live provider verified |
 | Live reminder / summary (browser closed) | LIVE-001: reminder SENT 19:29 UTC, cutoff → NO_RESPONSE, summary `LIVE-001 \| NO_RESPONSE \| -` SENT 20:29:01 UTC (1 h 46 min after upload); Resend reports summary delivered | Live provider verified |
 | Live delivery webhook | LIVE-002 opening marked DELIVERED via signed Resend webhook (2026-12-01) | Live provider verified |
-| Live inbound reply round trip | LIVE-002 sent with Reply-To `reply+…@<receiving domain>.resend.app`; awaiting the owner's reply | Pending |
+| Live inbound reply round trip | LIVE-002 (2026-12-01): owner's real Gmail replies received via Resend webhook, matched by thread references; "propose ₹12,000" → OFFER ₹12,000; acceptance first misread (hard-wrapped line + restated offer) → fixed, regression-tested, redeployed; next "yes" → CONFIRMED ₹12,000, AGREEMENT delivered, summary `LIVE-002 \| CONFIRMED \| 12000` DELIVERED 05:37:16 UTC | Live provider verified |
 
 ## Mixed campaign
 
