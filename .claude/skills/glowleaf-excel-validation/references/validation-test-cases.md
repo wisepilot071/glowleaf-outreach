@@ -19,7 +19,9 @@ Every case asserts both the error text and the absence of outreach (no `runs`, `
 | No reliable manager at all | only row has no manager | errors returned, zero messages | slice2 "no manager address anywhere…" |
 | Invalid emails | `not-an-email`, `boss@@glowleaf` | invalid-address errors | slice2 "invalid email addresses…" |
 | Invalid date | `2026-02-30` in row 16 after 14 valid rows | `Invitations, row 16 — post_deadline "2026-02-30" is not a real calendar date`; whole upload blocked | slice2 "one bad row after 14 valid rows…" |
-| Excel date cell | `Date.UTC(2026,11,15)` formatted as date | `2026-12-15` | slice2 "accepts reordered headers…" |
+| Excel date cell formatted yyyy-mm-dd | `Date.UTC(2026,11,15)` | `2026-12-15` | slice2 "accepts reordered headers…" |
+| Excel short-date cell (real upload 2026-12-01) | `Date.UTC(2026,11,20)` with format `mm-dd-yy`, shown as 20-12-2026 | rejected; "If you mean 20 December 2026, type it as text: 2026-12-20 …" | slice2 "an Excel date cell shown as dd-mm-yyyy…" |
+| Non-ISO text dates | `20-12-2026`, `05/06/2026`, `15 December 2026`, `2026/12/20`, `2026-1-5`, `31-02-2026`, `next friday` | each rejected with its exact correction; ambiguous ones list both readings | slice2 "deadline must be YYYY-MM-DD…" |
 | ISO date string | `"2026-12-15"` | `2026-12-15` | slice2 "accepts reordered headers…" |
 | Written-month date | `"15 December 2026"` | `2026-12-15` | slice2 "accepts reordered headers…" |
 | Past date | `2020-01-15` | accepted | slice2 "does not reject the supplied example…" |

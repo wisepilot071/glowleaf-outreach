@@ -9,6 +9,8 @@ export interface SheetSpec {
   rows: CellValue[][];
   /** Formats as Excel text ("@") to mirror the supplied template. */
   textColumns?: string[];
+  /** Number format for Date cells (default yyyy-mm-dd, which displays like the template). */
+  dateFormat?: string;
 }
 
 export async function buildWorkbook(sheets: SheetSpec[]): Promise<Buffer> {
@@ -21,7 +23,7 @@ export async function buildWorkbook(sheets: SheetSpec[]): Promise<Buffer> {
       row.eachCell((cell, col) => {
         const h = s.headers[col - 1];
         if (s.textColumns?.includes(h) && typeof cell.value === "string") cell.numFmt = "@";
-        if (cell.value instanceof Date) cell.numFmt = "dd-mmm-yyyy";
+        if (cell.value instanceof Date) cell.numFmt = s.dateFormat ?? "yyyy-mm-dd";
       });
     }
   }

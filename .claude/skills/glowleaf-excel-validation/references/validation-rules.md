@@ -26,15 +26,15 @@ Every rule produces a `ValidationIssue { sheet, row, field, message, correction,
 | 19 | `campaign`, `deliverables` present | Invitations row | `campaign is empty` | Enter text |
 | 20 | `manager_email` present | Invitations row | `invitation INV-002 has no manager email` | Enter manager address |
 | 21 | `manager_email` valid | Invitations row | `manager_email "x" is not a valid email address` | Single address |
-| 22 | `post_deadline` present | Invitations row | `post_deadline is empty` | Enter a date |
-| 23 | `post_deadline` parseable and real | Invitations row | `post_deadline "2026-02-30" is not a real calendar date`, `… "15/12/2026" is not in a recognised date format`, `… is a plain number (46371), not a date` | Excel date or YYYY-MM-DD |
+| 22 | `post_deadline` present | Invitations row | `post_deadline is empty` | Enter YYYY-MM-DD |
+| 23 | `post_deadline` written as YYYY-MM-DD and real | Invitations row | `post_deadline "2026-02-30" is not a real calendar date`, `… "20-12-2026" is not in the YYYY-MM-DD format used by the template`, `… "05/06/2026" … is ambiguous: it could mean 5 June 2026 or 6 May 2026`, `… is formatted as an Excel date, not written as YYYY-MM-DD like the template (…)`, `… is a plain number (46371), not a date` | Exact ISO date for the user's meaning ("If you mean 20 December 2026, write it as 2026-12-20."); both readings for ambiguous dates |
 
 ## Deliberately accepted
 
 - Reordered columns and extra columns.
 - Leading/trailing spaces anywhere (trimmed); mixed-case emails (lower-cased).
 - IDs like `007` typed as text, or as a number formatted with leading zeros (the displayed text is used).
-- Excel date-formatted cells, ISO text, written-month dates.
+- Only `YYYY-MM-DD` text, or an Excel date cell whose own format is `yyyy-mm-dd` (it displays identically). Owner decision 2026-12-01: day-first/month-first text, written-month dates and Excel short-date cells are rejected with the exact correction, because Excel locale settings make them ambiguous and the deadline is quoted to creators verbatim.
 - Past deadlines.
 - `₹`, `Rs.`, `INR`, Indian or western grouping in fee text.
 - The same creator invited more than once (each invitation gets its own reply token).

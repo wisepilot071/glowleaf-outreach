@@ -125,31 +125,101 @@ function validYmd(y: number, m: number, d: number): string | null {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** Accepts an Excel date cell, an ISO "YYYY-MM-DD" string, or a date with a written month name. */
-export function parseDeadline(raw: unknown): { ok: true; date: string } | { ok: false; reason: string } {
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function spoken(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return `${d} ${MONTH_NAMES[m - 1]} ${y}`;
+}
+
+function dmy(d: Date, dayFirst: boolean): string {
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return dayFirst ? `${dd}-${mm}-${d.getUTCFullYear()}` : `${mm}-${dd}-${d.getUTCFullYear()}`;
+}
+
+/** An Excel number format that displays a date exactly as YYYY-MM-DD (e.g. `yyyy-mm-dd`, `yyyy\-mm\-dd`). */
+function isIsoDateFormat(numFmt: string | undefined): boolean {
+  const f = (numFmt ?? "").replace(/\\|"|\[[^\]]*\]/g, "").trim().toLowerCase();
+  return f === "yyyy-mm-dd";
+}
+
+const ISO_FIX = "Write the posting deadline exactly like the template, as YYYY-MM-DD text, e.g. 2026-12-15.";
+
+export type DeadlineResult = { ok: true; date: string } | { ok: false; reason: string; fix: string };
+
+/**
+ * The posting deadline must be written as the template writes it: YYYY-MM-DD.
+ * Anything else is rejected, because a date like 05-06-2026 means 5 June in India and
+ * 6 May in other Excel settings, and the deadline is quoted to creators word for word.
+ * An Excel date cell is accepted only when the cell itself is formatted as yyyy-mm-dd.
+ */
+export function parseDeadline(raw: unknown, numFmt?: string): DeadlineResult {
   if (raw instanceof Date) {
-    if (Number.isNaN(raw.getTime())) return { ok: false, reason: "is not a valid date" };
-    return { ok: true, date: isoDateUtc(raw) };
+    if (Number.isNaN(raw.getTime())) return { ok: false, reason: "is not a valid date", fix: ISO_FIX };
+    const iso = isoDateUtc(raw);
+    if (isIsoDateFormat(numFmt)) return { ok: true, date: iso };
+    return {
+      ok: false,
+      reason: `is formatted as an Excel date, not written as YYYY-MM-DD like the template (Excel shows the same date as ${dmy(raw, true)} on some computers and ${dmy(raw, false)} on others)`,
+      fix: `If you mean ${spoken(iso)}, type it as text: ${iso} (start the cell with an apostrophe, '${iso}, or format the column as Text).`,
+    };
   }
-  if (typeof raw === "number") return { ok: false, reason: `is a plain number (${raw}), not a date` };
-  if (typeof raw !== "string") return { ok: false, reason: "is not a date" };
+  if (typeof raw === "number") return { ok: false, reason: `is a plain number (${raw}), not a date`, fix: ISO_FIX };
+  if (typeof raw !== "string") return { ok: false, reason: "is not a date", fix: ISO_FIX };
   const s = raw.trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (m) {
     const d = validYmd(+m[1], +m[2], +m[3]);
-    return d ? { ok: true, date: d } : { ok: false, reason: `"${s}" is not a real calendar date` };
+    return d ? { ok: true, date: d } : { ok: false, reason: `"${s}" is not a real calendar date`, fix: ISO_FIX };
   }
+
+  const wrongFormat = (iso: string | null, note = "") =>
+    ({
+      ok: false,
+      reason: `"${s}" is not in the YYYY-MM-DD format used by the template${note}`,
+      fix: iso ? `If you mean ${spoken(iso)}, write it as ${iso}.` : ISO_FIX,
+    }) as const;
+
+  // Year first but with other separators or no zero padding: 2026/12/20, 2026-1-5, 2026.12.20
+  m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (m) {
+    const d = validYmd(+m[1], +m[2], +m[3]);
+    return d ? wrongFormat(d) : { ok: false, reason: `"${s}" is not a real calendar date`, fix: ISO_FIX };
+  }
+
+  // Day/month first: 20-12-2026, 20/12/2026, 05.06.2026
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(s);
+  if (m) {
+    const a = +m[1];
+    const b = +m[2];
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    const dayFirst = validYmd(y, b, a);
+    const monthFirst = validYmd(y, a, b);
+    if (dayFirst && monthFirst && dayFirst !== monthFirst) {
+      return {
+        ok: false,
+        reason: `"${s}" is not in the YYYY-MM-DD format used by the template and is ambiguous: it could mean ${spoken(dayFirst)} or ${spoken(monthFirst)}`,
+        fix: `Write the date you mean as YYYY-MM-DD: ${dayFirst} for ${spoken(dayFirst)}, or ${monthFirst} for ${spoken(monthFirst)}.`,
+      };
+    }
+    const only = dayFirst ?? monthFirst;
+    return only ? wrongFormat(only) : { ok: false, reason: `"${s}" is not a real calendar date`, fix: ISO_FIX };
+  }
+
+  // Written month names: "20 December 2026", "Dec 20, 2026"
   m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)\.?,?[\s-]+(\d{4})$/.exec(s);
   if (m && MONTHS[m[2].toLowerCase()]) {
     const d = validYmd(+m[3], MONTHS[m[2].toLowerCase()], +m[1]);
-    return d ? { ok: true, date: d } : { ok: false, reason: `"${s}" is not a real calendar date` };
+    return d ? wrongFormat(d) : { ok: false, reason: `"${s}" is not a real calendar date`, fix: ISO_FIX };
   }
   m = /^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(s);
   if (m && MONTHS[m[1].toLowerCase()]) {
     const d = validYmd(+m[3], MONTHS[m[1].toLowerCase()], +m[2]);
-    return d ? { ok: true, date: d } : { ok: false, reason: `"${s}" is not a real calendar date` };
+    return d ? wrongFormat(d) : { ok: false, reason: `"${s}" is not a real calendar date`, fix: ISO_FIX };
   }
-  return { ok: false, reason: `"${s}" is not in a recognised date format` };
+  return { ok: false, reason: `"${s}" is not a date in the YYYY-MM-DD format used by the template`, fix: ISO_FIX };
 }
 
 function parseFee(raw: unknown): { ok: true; paise: Paise } | { ok: false; reason: string } {
@@ -337,10 +407,10 @@ export async function parseWorkbook(buffer: ArrayBuffer | Buffer): Promise<Parse
       const dc = r.get("post_deadline");
       const draw = dc ? cellRaw(dc) : null;
       let deadline = "";
-      if (draw == null || (typeof draw === "string" && draw.trim() === "")) err("post_deadline", "post_deadline is empty", "Enter the posting deadline as a date, e.g. 2026-12-15.");
+      if (draw == null || (typeof draw === "string" && draw.trim() === "")) err("post_deadline", "post_deadline is empty", "Enter the posting deadline as YYYY-MM-DD, e.g. 2026-12-15.");
       else {
-        const d = parseDeadline(draw);
-        if (!d.ok) err("post_deadline", `post_deadline ${d.reason}`, "Enter the posting deadline as an Excel date or as YYYY-MM-DD, e.g. 2026-12-15.");
+        const d = parseDeadline(draw, dc?.numFmt);
+        if (!d.ok) err("post_deadline", `post_deadline ${d.reason}`, d.fix);
         else deadline = d.date;
       }
 

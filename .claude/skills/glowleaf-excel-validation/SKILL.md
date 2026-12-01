@@ -1,6 +1,6 @@
 ---
 name: glowleaf-excel-validation
-description: Glowleaf roster workbook ingestion — the exact Creators/Invitations sheet and header contract, whole-file validation before any outreach, visible-row error messages with corrections, fees in integer paise, deadline parsing (Excel date cells, ISO text), leading-zero IDs, duplicate/unknown IDs, missing emails, and upload idempotency. Use when touching src/server/workbook/parse.ts, src/server/money.ts, the upload route or upload UI, fixtures, or any test that builds or rejects a roster .xlsx.
+description: Glowleaf roster workbook ingestion — the exact Creators/Invitations sheet and header contract, whole-file validation before any outreach, visible-row error messages with corrections, fees in integer paise, strict YYYY-MM-DD deadlines (ambiguous or differently formatted dates rejected with the exact fix), leading-zero IDs, duplicate/unknown IDs, missing emails, and upload idempotency. Use when touching src/server/workbook/parse.ts, src/server/money.ts, the upload route or upload UI, fixtures, or any test that builds or rejects a roster .xlsx.
 ---
 
 # Glowleaf Excel validation

@@ -118,7 +118,6 @@ describe("slice 2: what valid workbooks may look like", () => {
         rows: [
           ["manager@glowleaf.test", new Date(Date.UTC(2026, 11, 15)), "1 Reel and 2 Stories", "Glow Serum Launch", "007", "INV-001"],
           ["manager@glowleaf.test", "2026-12-15", "1 Reel", "Glow Serum Launch", "C002", "INV-002"],
-          ["manager@glowleaf.test", "15 December 2026", "1 Reel", "Glow Serum Launch", "C002", "INV-003"],
           [],
           [],
         ],
@@ -131,8 +130,54 @@ describe("slice 2: what valid workbooks may look like", () => {
     expect(r.invitations.map((i) => [i.inviteId, i.creatorId, i.creatorName, i.creatorEmail, i.postDeadline, i.standardFeePaise])).toEqual([
       ["INV-001", "007", "Riya Kapoor", "riya@creators.test", "2026-12-15", 1_000_000],
       ["INV-002", "C002", "Arjun", "arjun@creators.test", "2026-12-15", 800_000],
-      ["INV-003", "C002", "Arjun", "arjun@creators.test", "2026-12-15", 800_000],
     ]);
+  });
+
+  it("deadline must be YYYY-MM-DD like the template: other formats are caught with the exact correction", async () => {
+    const creators = [C("C001")];
+    const wb = await buildRoster(creators, [
+      I(1, "C001", { deadline: "20-12-2026" }),
+      I(2, "C001", { deadline: "05/06/2026" }),
+      I(3, "C001", { deadline: "15 December 2026" }),
+      I(4, "C001", { deadline: "2026/12/20" }),
+      I(5, "C001", { deadline: "2026-1-5" }),
+      I(6, "C001", { deadline: "31-02-2026" }),
+      I(7, "C001", { deadline: "next friday" }),
+      I(8, "C001", { deadline: "2026-12-20" }),
+    ]);
+    const r = await parseWorkbook(wb);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    const byRow = Object.fromEntries(r.errors.filter((e) => e.field === "post_deadline").map((e) => [e.row, e]));
+    expect(byRow[2].message).toContain('"20-12-2026" is not in the YYYY-MM-DD format');
+    expect(byRow[2].correction).toBe("If you mean 20 December 2026, write it as 2026-12-20.");
+    expect(byRow[3].message).toContain("ambiguous: it could mean 5 June 2026 or 6 May 2026");
+    expect(byRow[4].correction).toBe("If you mean 15 December 2026, write it as 2026-12-15.");
+    expect(byRow[5].correction).toBe("If you mean 20 December 2026, write it as 2026-12-20.");
+    expect(byRow[6].correction).toBe("If you mean 5 January 2026, write it as 2026-01-05.");
+    expect(byRow[7].message).toContain('"31-02-2026" is not a real calendar date');
+    expect(byRow[8].message).toContain('"next friday" is not a date');
+    expect(byRow[9]).toBeUndefined(); // 2026-12-20 is fine
+    // One bad deadline blocks the whole upload.
+    expect(r.errors.length).toBe(7);
+  });
+
+  it("an Excel date cell shown as dd-mm-yyyy (the real upload of 2026-12-01) is caught, not silently accepted", async () => {
+    const { buildWorkbook } = await import("@/server/workbook/build");
+    const wb = await buildWorkbook([
+      { name: "Creators", headers: ["creator_id", "name", "email", "niche", "standard_fee", "max_fee"], rows: [["C002", "rinku", "rinku@creators.test", "skincare", 14000, 25000]] },
+      {
+        name: "Invitations",
+        headers: ["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"],
+        rows: [["INV-003", "C002", "fashwash Launch", "2 REEL AND 9 STORIES", new Date(Date.UTC(2026, 11, 20)), "manager@glowleaf.test"]],
+        dateFormat: "mm-dd-yy", // Excel's built-in short date, shown as 20-12-2026 on an Indian-locale computer
+      },
+    ]);
+    const r = await parseWorkbook(wb);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors[0].message).toBe("post_deadline is formatted as an Excel date, not written as YYYY-MM-DD like the template (Excel shows the same date as 20-12-2026 on some computers and 12-20-2026 on others)");
+    expect(r.errors[0].correction).toBe("If you mean 20 December 2026, type it as text: 2026-12-20 (start the cell with an apostrophe, '2026-12-20, or format the column as Text).");
   });
 
   it("does not reject the supplied example because its date might be in the past", async () => {

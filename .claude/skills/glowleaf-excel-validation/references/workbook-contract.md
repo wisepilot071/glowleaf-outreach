@@ -21,7 +21,7 @@ Verified against the supplied file `Copy of Glowleaf_Input_Template.xlsx` (two s
 | `creator_id` | yes | must match exactly one Creators row that has an email | `C001` |
 | `campaign` | yes | text, used verbatim in subjects and emails | `Glow Serum Launch` |
 | `deliverables` | yes | text, used verbatim | `1 Reel and 2 Stories` |
-| `post_deadline` | yes | Excel date cell, `YYYY-MM-DD`, or written-month date | `2026-12-15` (text in the template) |
+| `post_deadline` | yes | `YYYY-MM-DD` text (or an Excel date cell formatted `yyyy-mm-dd`); anything else is rejected with the exact correction | `2026-12-15` (text in the template) |
 | `manager_email` | yes | single valid address; the responsible manager for this invitation | `manager@example.com` |
 
 ### Optional Invitations columns
