@@ -106,6 +106,15 @@ describe("regression: real replies from the live LIVE-002 test (2026-12-01)", ()
     expect(unwrapLines("Yes\nCan you also share the brief?")).toBe("Yes\nCan you also share the brief?");
   });
 
+  it("live LIVE-004 acceptance wrapped before a capitalised word keeps the whole sentence as evidence", () => {
+    const reply =
+      "Hi Glowleaf Partnerships,\n\nThank you for the update. I'm happy to accept the offer of ₹14,000 for 1\nReel and 2 Stories to be posted by 15 December 2026.\n\nPlease let me know the next steps.";
+    const counter = { state: "AWAITING_COUNTER_RESPONSE" as InvitationState, counterUsed: true, currentOfferPaise: R(14000), creatorReplied: true };
+    const { o, d } = decideText(reply, counter);
+    expect(d).toMatchObject({ type: "CONFIRM", feePaise: R(14000) });
+    expect(o.evidence).toContain("I'm happy to accept the offer of ₹14,000 for 1 Reel and 2 Stories to be posted by 15 December 2026.");
+  });
+
   it("a different amount in an affirmative reply is still an ask, and a negated offer amount is still rejected", () => {
     const offered = { state: "AWAITING_OFFER_ACCEPTANCE" as InvitationState, currentOfferPaise: R(12000) };
     expect(decideText("Yes, happy to work together. I'd need ₹13,000 though.", offered).d).toMatchObject({ type: "OFFER", feePaise: R(13000) });

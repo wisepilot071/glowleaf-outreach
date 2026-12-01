@@ -61,6 +61,8 @@ Status as of 2026-11-30 (97 vitest tests across 9 files: slices 1–7, webhook/r
 
 | Gmail mode live round trip | LIVE-003 (2026-12-01): opening sent via Gmail API 06:12; owner's Gmail replies read by the inbox check (manual "Check for replies now" 06:28:55, 2 replies); CONFIRMED ₹10,000; agreement + summary `LIVE-003 \| CONFIRMED \| 10000` sent via Gmail 06:28:58; an empty quoted-only reply exposed the clarification gap → IGNORE_EMPTY added | Live provider verified |
 
+| External recipient via Gmail (no allowlist) | LIVE-004 (2026-12-01): school Gmail → personal Gmail; creator asked ₹20,000 → one COUNTER_MAX ₹14,000; "happy to accept the offer of ₹14,000" → CONFIRMED ₹14,000; agreement to creator, summary `LIVE-004 | CONFIRMED | 14000` to the manager address; replies read via the run-page button | Live provider verified |
+
 ## Mixed campaign
 
 `npm run demo:mixed` and slice7 "seven branches end in the exact summary…": immediate acceptance, negotiate-then-accept, repeated above-max, uncovered rights, two unclear, silence, opt-out. Expected lines:

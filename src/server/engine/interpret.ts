@@ -204,7 +204,18 @@ function hasAffirmative(sentence: string): boolean {
  * and short list-like lines ("Yes" / "Riya") are kept.
  */
 export function unwrapLines(text: string): string {
-  return text.replace(/([^\n.!?:;])\n(?=[ \t]*[a-z0-9₹(])/g, "$1 ");
+  const lines = text.split("\n");
+  let out = lines[0] ?? "";
+  for (let i = 1; i < lines.length; i++) {
+    const prev = lines[i - 1];
+    const next = lines[i];
+    const prevOpen = prev.trim() !== "" && !/[.!?:;]\s*$/.test(prev);
+    // Continuation: next line starts lowercase / digit / ₹ / "(", or the previous line is
+    // long enough to have been hard-wrapped by the mail client (e.g. "…for 1\nReel and 2 Stories").
+    const continues = next.trim() !== "" && (/^[ \t]*[a-z0-9₹(]/.test(next) || prev.length >= 60);
+    out += prevOpen && continues ? ` ${next.trimStart()}` : `\n${next}`;
+  }
+  return out;
 }
 
 export function readReply(input: InboundContent, ctx: InterpretContext): Observation {
