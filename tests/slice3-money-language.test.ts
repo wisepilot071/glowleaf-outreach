@@ -123,6 +123,22 @@ describe("regression: real replies from the live LIVE-002 test (2026-12-01)", ()
   });
 });
 
+describe("brief: 'whatever the creator says about their audience or their other offers'", () => {
+  const roles = (text: string) => decideText(text).o.amounts.map((a) => [a.text, a.role]);
+  it("another brand's figure and the creator's own ask in one reply: the ask is still read", () => {
+    expect(roles("Another brand offered me ₹30,000, so I need ₹20,000.")).toEqual([["₹30,000", "OTHER_OFFER"], ["₹20,000", "ASK"]]);
+    expect(roles("I need ₹20,000. Another brand offered me 30k.")).toEqual([["₹20,000", "ASK"], ["30k", "OTHER_OFFER"]]);
+    expect(roles("I need ₹20,000 because another brand is offering me ₹30,000.")).toEqual([["₹20,000", "ASK"], ["₹30,000", "OTHER_OFFER"]]);
+    expect(roles("My audience is 2 million and another brand offered me ₹30,000, so I need ₹20,000.")).toEqual([["₹30,000", "OTHER_OFFER"], ["₹20,000", "ASK"]]);
+    // Max ₹14,000 in this suite: the answer is the maximum, never the creator's figure or the other brand's.
+    expect(decideText("Another brand offered me ₹30,000, so I need ₹20,000.").d).toMatchObject({ type: "COUNTER_MAX", feePaise: R(14000) });
+  });
+  it("only another brand's figure, no ask of their own: not treated as an ask", () => {
+    expect(roles("I got an offer of ₹25,000 from another brand.")).toEqual([["₹25,000", "OTHER_OFFER"]]);
+    expect(decideText("I got an offer of ₹25,000 from another brand.").d.type).toBe("CLARIFY");
+  });
+});
+
 describe("money boundaries", () => {
   it("below cap, exactly at cap, and one rupee over", () => {
     expect(decideText("Can you do 12k?").d).toMatchObject({ type: "OFFER", feePaise: R(12000) });

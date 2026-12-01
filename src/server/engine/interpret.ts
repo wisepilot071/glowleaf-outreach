@@ -132,6 +132,20 @@ const RE = {
   negAfter: /^\s*(?:k\b)?\s*(?:\/-\s*)?(?:is|seems|feels|sounds)?\s*(?:a bit |too |quite |really |very )?(?:low|less|little|not enough|isn't enough|is not enough|doesn't work|does not work|won't work|will not work|doesn't cut it|is too low|not possible|isn't possible)\b/i,
 };
 
+const CLAUSE_BREAK = /[.!?;,:]|\b(?:so|but|and|while|whereas|however|though|although|because)\b/i;
+
+/** The words between the start of an amount's own clause and the amount. */
+function clauseBefore(s: string): string {
+  const parts = s.split(new RegExp(CLAUSE_BREAK.source, "gi"));
+  return parts[parts.length - 1] ?? s;
+}
+
+/** The words after an amount up to the end of its own clause. */
+function clauseAfter(s: string): string {
+  const cut = s.search(CLAUSE_BREAK);
+  return cut === -1 ? s : s.slice(0, cut);
+}
+
 function classify(text: string, sentence: string, a: RawAmount, ranged: boolean, ctx: InterpretContext, affirmativeSentence: boolean): AmountRole {
   const before = text.slice(Math.max(0, a.start - 60), a.start);
   const after = text.slice(a.end, a.end + 40);
@@ -142,7 +156,10 @@ function classify(text: string, sentence: string, a: RawAmount, ranged: boolean,
   if (RE.deposit.test(window)) return "DEPOSIT";
   if (RE.negBefore.test(before) || RE.negAfter.test(after)) return "REJECTED_REF";
   const sentBefore = sentence.slice(0, Math.max(0, sentence.indexOf(a.text)));
-  if (RE.otherOffer.test(sentBefore.slice(-50)) || RE.otherOffer.test(after)) return "OTHER_OFFER";
+  // Only the amount's own clause decides "another brand's offer": in "another brand offered me ₹30,000,
+  // so I need ₹20,000" the ₹20,000 is this creator's ask (brief: never go beyond the maximum, whatever
+  // the creator says about their other offers — so the ask must still be read and answered).
+  if (RE.otherOffer.test(clauseBefore(sentBefore).slice(-50)) || RE.otherOffer.test(clauseAfter(after))) return "OTHER_OFFER";
   if (RE.offerRefBefore.test(before) || RE.offerRefAfter.test(after)) {
     return ctx.currentOfferPaise != null && a.paise === ctx.currentOfferPaise ? "OFFER_REF" : "ASK";
   }

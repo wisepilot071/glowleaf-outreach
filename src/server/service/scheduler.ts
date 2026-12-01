@@ -5,7 +5,7 @@ import { finalizeReadyRuns, finalizeRun } from "./finalize";
 import { processPendingInbound } from "./inbound";
 import { pollMailbox, type PollReport } from "./mailbox";
 import { dispatchOutbox, type DispatchReport } from "./outbox";
-import { briefOf, isSuppressed, loadInvitation, logEvent, mapInvitation, queueMessage, replyAddress, threadHeaders } from "./store";
+import { briefOf, isSuppressed, loadInvitation, logEvent, managerReviewUrl, mapInvitation, queueMessage, replyAddress, threadHeaders } from "./store";
 import { currentStyle } from "./studio";
 
 export interface TickReport {
@@ -130,7 +130,7 @@ export async function runDueCutoffs(ctx: Ctx): Promise<number> {
             "update invitations set state = 'ESCALATED', final_reason = $2, delivery_problem = $2, closed_at = $3, last_action = 'Escalated: opening email never sent', updated_at = $3, version = version + 1 where id = $1",
             [inv.id, `delivery problem: ${problem}`, now],
           );
-          const r = renderDeliveryEscalation(briefOf(inv), inv.creator_id, inv.creator_email, problem);
+          const r = renderDeliveryEscalation(briefOf(inv), inv.creator_id, inv.creator_email, problem, await managerReviewUrl(q, ctx, inv.run_id, inv.manager_email));
           await queueMessage(q, ctx, { runId: inv.run_id, invitationId: inv.id, kind: "ESCALATION", audience: "MANAGER", dedupeKey: `delivery:${inv.id}`, to: inv.manager_email, subject: r.subject, body: r.body }, now);
           await logEvent(q, now, inv.run_id, inv.id, "ESCALATED", `Operational exception at cutoff: ${problem}`);
           continue;

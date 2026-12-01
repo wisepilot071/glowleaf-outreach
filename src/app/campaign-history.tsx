@@ -88,7 +88,7 @@ export default function CampaignHistory() {
                   {r.confirmed > 0 && <span className="pill pill-confirmed">{r.confirmed} confirmed</span>}
                   {r.declined > 0 && <span className="pill pill-declined">{r.declined} declined</span>}
                   {r.noResponse > 0 && <span className="pill pill-no_response">{r.noResponse} no response</span>}
-                  {r.escalated > 0 && <span className="pill pill-escalated">{r.escalated} escalated</span>}
+                  {r.escalated > 0 && <span className="pill pill-escalated">{r.escalated} escalated · needs your decision</span>}
                   {r.open > 0 && <span className="pill pill-open">{r.open} in progress</span>}
                 </span>
                 <span className="history-open">{r.status === "COMPLETE" ? "Report sent →" : "Open live run →"}</span>

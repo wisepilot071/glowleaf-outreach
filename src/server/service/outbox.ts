@@ -4,7 +4,7 @@ import { renderDeliveryEscalation } from "../engine/render";
 import { isTerminal } from "../engine/types";
 import type { Ctx } from "./context";
 import { finalizeRun } from "./finalize";
-import { briefOf, cancelPendingReminder, isSuppressed, loadInvitation, loadRun, logEvent, mapMessage, queueMessage, type MessageRow } from "./store";
+import { briefOf, cancelPendingReminder, isSuppressed, loadInvitation, loadRun, logEvent, managerReviewUrl, mapMessage, queueMessage, type MessageRow } from "./store";
 
 const BACKOFF_MIN = [1, 2, 4, 8, 15, 30];
 
@@ -169,7 +169,7 @@ export async function handleDeliveryProblem(ctx: Ctx, msg: MessageRow, problem: 
       [inv.id, `delivery problem: ${problem}`.slice(0, 500), now, "Escalated: email could not be delivered"],
     );
     await cancelPendingReminder(q, inv.id, now, "delivery problem");
-    const r = renderDeliveryEscalation(briefOf(inv), inv.creator_id, inv.creator_email, problem);
+    const r = renderDeliveryEscalation(briefOf(inv), inv.creator_id, inv.creator_email, problem, await managerReviewUrl(q, ctx, inv.run_id, inv.manager_email));
     await queueMessage(q, ctx, { runId: inv.run_id, invitationId: inv.id, kind: "ESCALATION", audience: "MANAGER", dedupeKey: `delivery:${inv.id}`, to: inv.manager_email, subject: r.subject, body: r.body }, now);
     await logEvent(q, now, inv.run_id, inv.id, "ESCALATED", `Operational exception: ${problem}`);
     return inv.run_id;

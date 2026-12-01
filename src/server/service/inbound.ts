@@ -33,6 +33,7 @@ import {
   viewOf,
   type InvitationRow,
   type MessageRow,
+  managerReviewUrl,
 } from "./store";
 import { finalizeRun } from "./finalize";
 import { currentStyle } from "./studio";
@@ -313,6 +314,7 @@ async function applyDecision(
         maxFee: inv.max_fee_paise,
         creatorWords: d.quote || obs.authoredText,
         topics: isRights ? d.topics : [],
+        reviewUrl: await managerReviewUrl(q, ctx, inv.run_id, inv.manager_email),
       });
       if (!isRights) {
         r.body = r.body

@@ -238,6 +238,14 @@ export async function queueMessage(q: Queryable, ctx: Ctx, m: QueueInput, now: D
   return r.rows[0] ? String(r.rows[0].id) : null;
 }
 
+/** The manager's own view of a run (only their invitations), as an absolute link; null without APP_BASE_URL. */
+export async function managerReviewUrl(q: Queryable, ctx: Ctx, runId: string, managerEmail: string): Promise<string | null> {
+  const base = ctx.config.appBaseUrl?.replace(/\/+$/, "");
+  if (!base) return null;
+  const r = await q.query<{ token: string }>("select token from manager_views where run_id = $1 and manager_email = $2", [runId, managerEmail]);
+  return r.rows[0] ? `${base}/runs/${r.rows[0].token}` : null;
+}
+
 /** Threading headers for the next creator email: reply to the creator's latest message. */
 export async function threadHeaders(q: Queryable, invitationId: string): Promise<{ inReplyTo: string | null; references: string | null }> {
   const r = await q.query<{ rfc_message_id: string }>(

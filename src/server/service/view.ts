@@ -68,8 +68,28 @@ export interface RunView {
   expectedSummary: string[];
   summaries: SummaryView[];
   escalations: { inviteId: string; status: string; subject: string; to: string }[];
+  /** Escalated invitations: which creator the manager must review, and why (brief: "That is the manager's call"). */
+  needsDecision: NeedsDecision[];
   managerLinks: { manager: string; token: string }[];
   deliveryAttention: { inviteId: string | null; kind: string; to: string; status: string; error: string | null }[];
+}
+
+export interface NeedsDecision {
+  inviteId: string;
+  creatorId: string;
+  creatorName: string;
+  creatorEmail: string;
+  managerEmail: string;
+  campaign: string;
+  deliverables: string;
+  reason: string;
+  creatorWords: string | null;
+  feeUnderDiscussion: string | null;
+  standardFee: string;
+  maxFee: string;
+  escalationSubject: string | null;
+  escalationStatus: string | null;
+  escalatedAt: string;
 }
 
 function entryOf(m: MessageRow): ThreadEntry {
@@ -153,6 +173,30 @@ export async function getRunView(ctx: Ctx, token: string): Promise<RunView | nul
   const escalations = msgs
     .filter((m) => m.kind === "ESCALATION")
     .map((m) => ({ inviteId: invs.find((i) => i.id === m.invitation_id)?.invite_id ?? "", status: m.status, subject: m.subject, to: m.to_addr }));
+  const needsDecision: NeedsDecision[] = invs
+    .filter((i) => i.state === "ESCALATED")
+    .map((i) => {
+      const esc = msgs.find((m) => m.invitation_id === i.id && m.kind === "ESCALATION");
+      const lastReply = msgs.filter((m) => m.invitation_id === i.id && m.direction === "IN" && m.kind === "REPLY").at(-1);
+      const fee = esc ? /^Fee under discussion: (₹[\d,]+)/m.exec(esc.body_text)?.[1] ?? null : null;
+      return {
+        inviteId: i.invite_id,
+        creatorId: i.creator_id,
+        creatorName: i.creator_name,
+        creatorEmail: i.creator_email,
+        managerEmail: i.manager_email,
+        campaign: i.campaign,
+        deliverables: i.deliverables,
+        reason: i.final_reason ?? i.delivery_problem ?? "needs the manager's decision",
+        creatorWords: lastReply?.authored_text ?? null,
+        feeUnderDiscussion: fee,
+        standardFee: formatInr(i.standard_fee_paise),
+        maxFee: formatInr(i.max_fee_paise),
+        escalationSubject: esc?.subject ?? null,
+        escalationStatus: esc?.status ?? null,
+        escalatedAt: (i.closed_at ?? i.updated_at).toISOString(),
+      };
+    });
   const deliveryAttention = [...msgs, ...runMsgs]
     .filter((m) => m.direction === "OUT" && ["FAILED", "UNKNOWN", "BOUNCED"].includes(m.status))
     .map((m) => ({ inviteId: invs.find((i) => i.id === m.invitation_id)?.invite_id ?? null, kind: m.kind, to: m.to_addr, status: m.status, error: m.last_error }));
@@ -182,6 +226,7 @@ export async function getRunView(ctx: Ctx, token: string): Promise<RunView | nul
     expectedSummary: invs.filter((i) => isTerminal(i.state)).map((i) => summaryLine(i.invite_id, i.state as Outcome, i.accepted_fee_paise)),
     summaries,
     escalations,
+    needsDecision,
     managerLinks,
     deliveryAttention,
   };

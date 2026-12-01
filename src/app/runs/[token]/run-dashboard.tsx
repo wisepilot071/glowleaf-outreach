@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { InvitationView, RunView, ThreadEntry } from "@/server/service/view";
+import type { InvitationView, NeedsDecision, RunView, ThreadEntry } from "@/server/service/view";
 import GoldIcon from "../../gold-icon";
 
 type Data = RunView & {
@@ -100,6 +100,53 @@ function Entry({ e }: { e: ThreadEntry }) {
         {e.error && e.status !== "SENT" && <div className="small" style={{ color: "var(--clay-ink)", marginTop: 6 }}>{e.error}</div>}
       </div>
     </div>
+  );
+}
+
+/** Escalated invitations: the creators the manager has to review (brief: "That is the manager's call, and she should hear about it"). */
+function NeedsDecisionPanel({ items }: { items: NeedsDecision[] }) {
+  return (
+    <section className="section surface pad decision-panel" aria-labelledby="decision-title">
+      <div className="section-head">
+        <h2 id="decision-title">
+          Needs your <em>decision</em>
+        </h2>
+        <span className="muted small">
+          {items.length} creator{items.length === 1 ? "" : "s"} to review · nothing has been agreed or refused
+        </span>
+      </div>
+      <ul className="decision-list">
+        {items.map((d) => (
+          <li key={d.inviteId} className="decision-card">
+            <div className="mail-meta">
+              <span className="kind-chip">{d.inviteId}</span>
+              <strong>{d.creatorName}</strong>
+              <span>
+                {d.creatorId} · {d.creatorEmail}
+              </span>
+            </div>
+            <p className="small" style={{ margin: "8px 0 0" }}>
+              {d.campaign} · {d.deliverables}
+            </p>
+            <p className="decision-reason">
+              <strong>Why:</strong> {d.reason}
+            </p>
+            {d.creatorWords && <blockquote className="decision-quote">&ldquo;{d.creatorWords}&rdquo;</blockquote>}
+            <p className="small muted" style={{ margin: "8px 0 0" }}>
+              Fee under discussion {d.feeUnderDiscussion ?? "not stated"} · standard {d.standardFee} · approved maximum {d.maxFee}
+            </p>
+            <div className="row-gap" style={{ marginTop: 12 }}>
+              <a className="btn btn-primary btn-small" href={`mailto:${d.creatorEmail}?subject=${encodeURIComponent(`Re: [${d.inviteId}] ${d.campaign}`)}`}>
+                Reply to {d.creatorName.split(/\s+/)[0]}
+              </a>
+              <span className="small muted">
+                {d.escalationSubject ? `${d.escalationSubject} → ${d.managerEmail} · ${STATUS_LABEL[d.escalationStatus ?? ""] ?? d.escalationStatus}` : "Escalation email not recorded"}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -468,6 +515,8 @@ export default function RunDashboard({ token }: { token: string }) {
       </div>
 
       {data.scope === "run" && data.status !== "COMPLETE" && <CheckNow data={data} token={token} onDone={load} />}
+
+      {data.needsDecision.length > 0 && <NeedsDecisionPanel items={data.needsDecision} />}
 
       <div className="legend" aria-label="Outcomes so far">
         {counts.map(([s, n]) => (

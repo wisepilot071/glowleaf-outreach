@@ -276,6 +276,12 @@ export interface EscalationInput {
   maxFee: Paise;
   creatorWords: string;
   topics: RightsTopic[];
+  /** Link to the manager's view of this run, where the creator and the whole conversation are shown. */
+  reviewUrl?: string | null;
+}
+
+function reviewLine(url: string | null | undefined): string {
+  return url ? `Review this creator and the full conversation: ${url}\n\n` : "";
 }
 
 const DECISION_LABEL: Record<RightsTopic, string> = {
@@ -301,11 +307,12 @@ export function renderRightsEscalation(e: EscalationInput): Rendered {
       `Posting deadline: ${formatDeadline(b.postDeadline)}\n` +
       `Fee under discussion: ${e.feeUnderDiscussion != null ? formatInr(e.feeUnderDiscussion) : "not stated"} (standard ${formatInr(e.standardFee)}, approved maximum ${formatInr(e.maxFee)})\n\n` +
       `Creator's words:\n"${e.creatorWords}"\n\n` +
+      reviewLine(e.reviewUrl) +
       `Decision needed: whether ${"Glowleaf"} grants ${topics} for this collaboration, and on what terms. Please reply to the creator directly at ${e.creatorEmail}.`,
   };
 }
 
-export function renderDeliveryEscalation(b: Brief, creatorId: string, creatorEmail: string, problem: string): Rendered {
+export function renderDeliveryEscalation(b: Brief, creatorId: string, creatorEmail: string, problem: string, reviewUrl?: string | null): Rendered {
   return {
     subject: escalationSubject(b.inviteId),
     body:
@@ -316,6 +323,7 @@ export function renderDeliveryEscalation(b: Brief, creatorId: string, creatorEma
       `Deliverables: ${b.deliverables}\n` +
       `Posting deadline: ${formatDeadline(b.postDeadline)}\n` +
       `Delivery state: ${problem}\n\n` +
+      reviewLine(reviewUrl) +
       `Decision needed: check the creator's email address and contact them directly, or drop this invitation.`,
   };
 }

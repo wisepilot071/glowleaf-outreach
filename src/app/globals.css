@@ -2063,3 +2063,42 @@ a.history-item:hover {
   border-color: var(--amber);
   box-shadow: 0 0 0 3px rgba(240, 184, 90, 0.28);
 }
+
+/* ---------- Needs your decision (escalated invitations) ---------- */
+
+.decision-panel {
+  margin-top: 22px;
+  border: 1px solid rgba(240, 184, 90, 0.7);
+}
+
+.decision-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.decision-card {
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--amber);
+  border-radius: 14px;
+  background: #fffdf8;
+  padding: 14px 16px;
+}
+
+.decision-reason {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.decision-quote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper-2);
+  border-radius: 0 10px 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
