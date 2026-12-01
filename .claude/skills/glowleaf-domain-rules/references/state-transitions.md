@@ -25,6 +25,7 @@ States (`src/server/engine/types.ts`): open = `QUEUED`, `AWAITING_FIRST_REPLY`, 
 |---|---|---|---|---|---|---|
 | Any open | Opt-out language / complaint | `optOut = true` from authored text | OPT_OUT | none; suppression row; queued creator mail CANCELLED in every run | DECLINED ("opted out") for every open invitation of that address | Yes |
 | Any open | Automated reply | headers/subject/body auto-reply markers | IGNORE_AUTO_REPLY | none | unchanged (reminder still eligible) | No |
+| Any open | Reply with no newly written text (only quoted history) | `authoredText` empty after stripping | IGNORE_EMPTY | none | unchanged (no allowance used) | No |
 | Any open | Exclusivity / ad-usage not in brief | rights topic + quote; brief lacks term | ESCALATE | `ESCALATION` to manager (dedupe `escalation:<invId>`); reminder cancelled | ESCALATED ("rights question: …") | Yes |
 | Any open | Rights term the brief covers | brief `exclusivity_terms` / `usage_terms` / `brief` text | ANSWER_TERMS | `ANSWER` quoting the brief + confirmation question | AWAITING_OFFER_ACCEPTANCE (from first-reply) or unchanged | No |
 | Any open | Unconditional decline | decline phrase; no amount, condition or acceptance | DECLINE | none | DECLINED ("creator declined this campaign") | Yes |

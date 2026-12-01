@@ -287,6 +287,11 @@ async function applyDecision(
       await logEvent(q, now, inv.run_id, inv.id, "AUTO_REPLY", "Automated reply ignored; it does not count as a response");
       break;
     }
+    case "IGNORE_EMPTY": {
+      await markMessage("EMPTY_REPLY");
+      await logEvent(q, now, inv.run_id, inv.id, "EMPTY_REPLY", "Reply contained no new text (only quoted history); ignored, no allowance used");
+      break;
+    }
     case "ESCALATE": {
       await markMessage();
       const isRights = d.topics.length > 0;

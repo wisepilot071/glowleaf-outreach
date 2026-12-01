@@ -41,7 +41,7 @@ Enforce these where state and messages are committed, not only where replies are
 Evaluate in this order; the first matching rule wins:
 
 1. Opt-out → `OPT_OUT` (suppress first, cancel queued mail, close open invitations as DECLINED "opted out", send nothing).
-2. Automated reply → `IGNORE_AUTO_REPLY` (does not count as replying; reminder stays eligible).
+2. Automated reply → `IGNORE_AUTO_REPLY` (does not count as replying; reminder stays eligible). A reply with no newly written text (only quoted history) → `IGNORE_EMPTY` (no allowance used).
 3. Exclusivity / ad-usage request **not covered** by the brief → `ESCALATE`.
 4. Covered rights term → `ANSWER_TERMS` (restate the brief's own words, ask for a yes).
 5. Unconditional decline with no amount → `DECLINE`.

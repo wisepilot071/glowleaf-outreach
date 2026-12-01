@@ -18,6 +18,8 @@ export function decide(v: NegotiationView, o: Observation): Decision {
 
   if (o.optOut) return { type: "OPT_OUT" };
   if (o.autoReply) return { type: "IGNORE_AUTO_REPLY" };
+  // Nothing newly written (e.g. only quoted history): not a response, and it must not use up the clarification.
+  if (!o.authoredText.trim()) return { type: "IGNORE_EMPTY" };
 
   const asks = uniq(o.amounts.filter((a) => a.role === "ASK").map((a) => a.paise));
   const offer = v.currentOfferPaise;

@@ -92,6 +92,14 @@ describe("regression: real replies from the live LIVE-002 test (2026-12-01)", ()
     expect(d).toMatchObject({ type: "CONFIRM", feePaise: R(12000), basis: "ACCEPTED_OFFER" });
   });
 
+  it("a reply with only quoted history (live LIVE-003, Gmail) is ignored and does not use the clarification", () => {
+    const emptyReply =
+      "On Tue, Dec 1, 2026 at 11:42 AM Glowleaf Partnerships <\nowner@brand.test> wrote:\n\n> Hi Live,\n>\n> Glowleaf would love to work with you on Glow Serum Launch. The fee is ₹10,000\n> Can you confirm that you're happy to take this on for ₹10,000?\n";
+    const { o, d } = decideText(emptyReply);
+    expect(o.authoredText).toBe("");
+    expect(d.type).toBe("IGNORE_EMPTY");
+  });
+
   it("hard-wrapped lines are joined only mid-sentence", async () => {
     const { unwrapLines } = await import("@/server/engine/interpret");
     expect(unwrapLines("I am happy to\ntake this on for\n₹12,000.\nThanks")).toBe("I am happy to take this on for ₹12,000.\nThanks");
@@ -175,8 +183,9 @@ describe("questions versus commitments", () => {
   it("quoted history cannot close a deal", () => {
     const quotedOnly = "Hmm\n\nOn Sun, 29 Nov 2026 at 10:00 Glowleaf <p@glowleaf.test> wrote:\n> Yes, happy to confirm for ₹10,000";
     expect(decideText(quotedOnly).d.type).toBe("CLARIFY");
+    // Only quoted lines: nothing newly written, so it is ignored (never a confirmation, no allowance used).
     const gt = "> Yes\n> Count me in";
-    expect(decideText(gt).d.type).toBe("CLARIFY");
+    expect(decideText(gt).d.type).toBe("IGNORE_EMPTY");
   });
   it("per-deliverable rates, deposits and plus-GST are not totals", () => {
     expect(decideText("I charge 5k per reel and 2k per story").d.type).toBe("CLARIFY");

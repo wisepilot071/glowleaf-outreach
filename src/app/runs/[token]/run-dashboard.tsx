@@ -49,6 +49,7 @@ const KIND_LABEL: Record<string, string> = {
   REPLY: "Creator reply",
   LATE_REPLY: "Late reply (after close)",
   AUTO_REPLY: "Automatic reply (ignored)",
+  EMPTY_REPLY: "Empty reply (ignored)",
 };
 
 const STATUS_LABEL: Record<string, string> = {

@@ -59,6 +59,8 @@ Status as of 2026-11-30 (97 vitest tests across 9 files: slices 1–7, webhook/r
 | Live delivery webhook | LIVE-002 opening marked DELIVERED via signed Resend webhook (2026-12-01) | Live provider verified |
 | Live inbound reply round trip | LIVE-002 (2026-12-01): owner's real Gmail replies received via Resend webhook, matched by thread references; "propose ₹12,000" → OFFER ₹12,000; acceptance first misread (hard-wrapped line + restated offer) → fixed, regression-tested, redeployed; next "yes" → CONFIRMED ₹12,000, AGREEMENT delivered, summary `LIVE-002 \| CONFIRMED \| 12000` DELIVERED 05:37:16 UTC | Live provider verified |
 
+| Gmail mode live round trip | LIVE-003 (2026-12-01): opening sent via Gmail API 06:12; owner's Gmail replies read by the inbox check (manual "Check for replies now" 06:28:55, 2 replies); CONFIRMED ₹10,000; agreement + summary `LIVE-003 \| CONFIRMED \| 10000` sent via Gmail 06:28:58; an empty quoted-only reply exposed the clarification gap → IGNORE_EMPTY added | Live provider verified |
+
 ## Mixed campaign
 
 `npm run demo:mixed` and slice7 "seven branches end in the exact summary…": immediate acceptance, negotiate-then-accept, repeated above-max, uncovered rights, two unclear, silence, opt-out. Expected lines:

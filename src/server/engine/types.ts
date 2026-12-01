@@ -107,6 +107,7 @@ export interface Interpreter {
 export type Decision =
   | { type: "OPT_OUT" }
   | { type: "IGNORE_AUTO_REPLY" }
+  | { type: "IGNORE_EMPTY" }
   | { type: "ESCALATE"; topics: RightsTopic[]; quote: string; feeUnderDiscussionPaise: Paise | null }
   | { type: "DECLINE"; reason: string }
   | { type: "CONFIRM"; feePaise: Paise; evidence: string; basis: "ACCEPTED_OFFER" | "COMMITTED_AMOUNT" }
