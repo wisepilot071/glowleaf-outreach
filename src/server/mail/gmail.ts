@@ -253,8 +253,9 @@ export class GmailTransport implements MailTransport {
     const ids: string[] = [];
     let pageToken: string | undefined;
     for (let page = 0; page < 3; page++) {
-      const q = encodeURIComponent(`in:inbox after:${after}`);
-      const res = await this.api(`/messages?q=${q}&maxResults=50${pageToken ? `&pageToken=${pageToken}` : ""}`);
+      // Every folder: Inbox, Spam, Trash, archived mail and any label (drafts and chats excluded).
+      const q = encodeURIComponent(`after:${after} -in:drafts -in:chats`);
+      const res = await this.api(`/messages?q=${q}&maxResults=50&includeSpamTrash=true${pageToken ? `&pageToken=${pageToken}` : ""}`);
       if (!res.ok) throw new Error(`Gmail list ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const j = (await res.json()) as { messages?: { id: string }[]; nextPageToken?: string };
       ids.push(...(j.messages ?? []).map((m) => m.id));
@@ -267,9 +268,9 @@ export class GmailTransport implements MailTransport {
   async getMeta(id: string): Promise<MailboxMeta> {
     const res = await this.api(`/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`);
     if (!res.ok) throw new Error(`Gmail get ${res.status}`);
-    const j = (await res.json()) as { id: string; threadId?: string; payload?: { headers?: { name: string; value: string }[] } };
+    const j = (await res.json()) as { id: string; threadId?: string; labelIds?: string[]; payload?: { headers?: { name: string; value: string }[] } };
     const h = Object.fromEntries((j.payload?.headers ?? []).map((x) => [x.name, x.value]));
-    return { id: j.id, threadRef: j.threadId ?? null, from: bareAddress(headerValue(h, "from") ?? ""), subject: headerValue(h, "subject") ?? "" };
+    return { id: j.id, threadRef: j.threadId ?? null, from: bareAddress(headerValue(h, "from") ?? ""), subject: headerValue(h, "subject") ?? "", labels: j.labelIds ?? [] };
   }
 
   async getFull(id: string): Promise<ReceivedEmail> {

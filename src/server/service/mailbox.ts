@@ -71,6 +71,14 @@ export async function pollMailbox(ctx: Ctx, opts: { force?: boolean } = {}): Pro
     // Oldest first so a conversation is processed in order.
     for (const id of ids.filter((x) => !seen.has(x)).reverse()) {
       const meta = await mb.getMeta(id);
+      // A copy that only sits in Sent was written from this mailbox and never received: not a reply.
+      // (A note to one's own plus address is both SENT and INBOX, and is read.)
+      const labels = meta.labels ?? [];
+      if (labels.includes("SENT") && !labels.some((l) => l === "INBOX" || l === "SPAM" || l === "TRASH")) {
+        report.ignored++;
+        await ctx.db.query("insert into mail_poll_seen (provider_msg_id, seen_at) values ($1, $2) on conflict do nothing", [id, now]);
+        continue;
+      }
       const thread = meta.threadRef
         ? (await ctx.db.query<{ id: string; run_id: string; creator_email: string }>("select id, run_id, creator_email from invitations where thread_ref = $1", [meta.threadRef])).rows
         : [];

@@ -36,6 +36,8 @@ export interface MailboxMeta {
   threadRef: string | null;
   from: string;
   subject: string;
+  /** Provider folder/label ids (Gmail labelIds: INBOX, SPAM, TRASH, SENT, CATEGORY_…). */
+  labels?: string[];
 }
 
 /** A provider mailbox that the scheduler polls for replies (Gmail). */
