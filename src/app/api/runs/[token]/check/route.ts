@@ -12,7 +12,7 @@ const MIN_GAP_MS = 20_000;
 
 /**
  * "Check for replies now": reads the inbox immediately (instead of waiting for the
- * hourly check) and runs one worker pass, so replies are answered right away.
+ * five-minute check) and runs one worker pass, so replies are answered right away.
  * Only reachable with a run link; at most one manual check every 20 seconds.
  */
 export async function POST(_req: Request, { params }: { params: Promise<{ token: string }> }) {

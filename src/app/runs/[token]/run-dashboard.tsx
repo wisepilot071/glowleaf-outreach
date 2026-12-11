@@ -298,7 +298,7 @@ function CheckNow({ data, token, onDone }: { data: Data; token: string; onDone: 
   }
   const inbox = data.inbox;
   const auto = inbox?.polled
-    ? `Inbox checked automatically every ${inbox.intervalMin} min and before each reminder or cutoff${inbox.lastCheck ? ` · last check ${IST_TIME.format(new Date(inbox.lastCheck))}` : ""}.`
+    ? `Inbox checked automatically every ${inbox.intervalMin === 1 ? "minute" : `${inbox.intervalMin} min`} and before each reminder or cutoff${inbox.lastCheck ? ` · last check ${IST_TIME.format(new Date(inbox.lastCheck))}` : ""}.`
     : "Replies are processed as they arrive.";
   return (
     <div className="check-strip">

@@ -43,5 +43,5 @@ export const DEFAULT_CONFIG: AppConfig = {
   maxCreatorEmailsPerInvitation: 8,
   duplicateWindowMin: 30,
   maxSendAttempts: 6,
-  mailboxPollIntervalMin: 60,
+  mailboxPollIntervalMin: 5,
 };

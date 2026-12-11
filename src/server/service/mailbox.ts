@@ -4,7 +4,7 @@ import { applyDeliveryEvent } from "./outbox";
 import { logEvent } from "./store";
 
 export interface PollReport {
-  /** "skipped" when the hourly interval has not elapsed and nothing time-based is due. */
+  /** "skipped" when the check interval (default 5 min) has not elapsed and nothing time-based is due. */
   ran: boolean;
   reason: "manual" | "interval" | "timeout-due" | "first" | "skipped" | "no-mailbox";
   checkedAt: string | null;
@@ -26,7 +26,7 @@ export async function lastMailboxCheck(ctx: Ctx): Promise<Date | null> {
 
 /**
  * Decides whether the inbox should be read now: on a manual request, when the
- * interval (default 60 min) has elapsed, or when a reminder/cutoff is due, so a
+ * interval (default 5 min) has elapsed, or when a reminder/cutoff is due, so a
  * timeout is never applied to a creator whose reply is waiting unread.
  */
 async function shouldPoll(ctx: Ctx, force: boolean): Promise<PollReport["reason"]> {
