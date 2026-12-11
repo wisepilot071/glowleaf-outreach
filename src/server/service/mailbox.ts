@@ -86,7 +86,14 @@ export async function pollMailbox(ctx: Ctx, opts: { force?: boolean } = {}): Pro
           }
         } else report.ignored++;
       } else {
-        const knownSender = (await ctx.db.query("select 1 from invitations where creator_email = $1 limit 1", [meta.from])).rows.length > 0;
+        // Same mailbox ignoring a "+tag": owner@x replying for a roster address owner+c4@x.
+        const knownSender =
+          (
+            await ctx.db.query(
+              "select 1 from invitations where lower(regexp_replace(creator_email, '\\+[^@]*@', '@')) = lower(regexp_replace($1, '\\+[^@]*@', '@')) limit 1",
+              [meta.from],
+            )
+          ).rows.length > 0;
         if (thread.length || knownSender) {
           const full = await mb.getFull(id);
           await receiveInbound(ctx, full);

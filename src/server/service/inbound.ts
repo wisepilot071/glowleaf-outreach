@@ -94,8 +94,22 @@ interface Match {
   reason?: string;
 }
 
+/**
+ * Two addresses reach the same mailbox when they differ only in letter case or a "+tag"
+ * (owner+c4@school.edu and owner@school.edu). Mail providers deliver plus addresses to the
+ * base mailbox, and Gmail sends the owner's reply from the base address.
+ */
+export function sameMailbox(a: string, b: string): boolean {
+  const norm = (s: string) => {
+    const [local, domain] = s.trim().toLowerCase().split("@");
+    return domain ? `${local.split("+")[0]}@${domain}` : s.trim().toLowerCase();
+  };
+  return norm(a) === norm(b);
+}
+
 async function matchInvitation(q: Queryable, msg: MessageRow): Promise<Match> {
   const sender = msg.from_addr.toLowerCase();
+  const isCreator = (inv: InvitationRow) => sameMailbox(inv.creator_email, sender);
   const recipients = msg.raw?.to ?? msg.to_addr.split(/,\s*/);
   for (const addr of recipients) {
     const m = /^reply\+([A-Za-z0-9_-]{8,})@/i.exec(addr.trim());
@@ -103,7 +117,7 @@ async function matchInvitation(q: Queryable, msg: MessageRow): Promise<Match> {
     const r = await q.query("select * from invitations where reply_token = $1", [m[1]]);
     if (!r.rows[0]) continue;
     const inv = mapInvitation(r.rows[0]);
-    if (inv.creator_email !== sender) return { invitation: null, method: "reply-address", reason: `sender ${sender} is not the creator on this thread` };
+    if (!isCreator(inv)) return { invitation: null, method: "reply-address", reason: `sender ${sender} is not the creator on this thread` };
     return { invitation: inv, method: "reply-address" };
   }
   // Provider conversation (Gmail threadId) recorded when Glowleaf sent into it.
@@ -111,26 +125,25 @@ async function matchInvitation(q: Queryable, msg: MessageRow): Promise<Match> {
     const r = await q.query("select * from invitations where thread_ref = $1", [msg.thread_ref]);
     if (r.rows.length === 1) {
       const inv = mapInvitation(r.rows[0]);
-      if (inv.creator_email !== sender) return { invitation: null, method: "thread", reason: `sender ${sender} is not the creator on this thread` };
+      if (!isCreator(inv)) return { invitation: null, method: "thread", reason: `sender ${sender} is not the creator on this thread` };
       return { invitation: inv, method: "thread" };
     }
   }
   const refs = [msg.in_reply_to, ...(msg.raw?.references ?? [])].filter((x): x is string => Boolean(x));
   if (refs.length) {
-    const r = await q.query(
-      "select distinct invitation_id from messages where invitation_id is not null and rfc_message_id = any($1::text[]) and (lower(from_addr) = $2 or lower(to_addr) = $2)",
-      [refs, sender],
-    );
-    if (r.rows.length === 1) {
-      const inv = await loadInvitation(q, String(r.rows[0].invitation_id));
-      if (inv && inv.creator_email === sender) return { invitation: inv, method: "references" };
-    }
+    const r = await q.query("select distinct invitation_id from messages where invitation_id is not null and rfc_message_id = any($1::text[])", [refs]);
+    const invs = (await Promise.all(r.rows.map((x) => loadInvitation(q, String(x.invitation_id))))).filter((x): x is InvitationRow => Boolean(x) && isCreator(x!));
+    if (invs.length === 1) return { invitation: invs[0], method: "references" };
   }
   const bracket = /\[([^\]\r\n]{1,60})\]/.exec(msg.subject);
   if (bracket) {
-    const r = await q.query("select * from invitations where invite_id = $1 and creator_email = $2", [bracket[1].trim(), sender]);
-    if (r.rows.length === 1) return { invitation: mapInvitation(r.rows[0]), method: "subject-id" };
-    if (r.rows.length > 1) return { invitation: null, method: "subject-id", reason: `[${bracket[1]}] matches ${r.rows.length} conversations for this sender` };
+    const r = await q.query("select * from invitations where invite_id = $1", [bracket[1].trim()]);
+    const all = r.rows.map(mapInvitation).filter(isCreator);
+    // The same visible ID recurs across uploads: an exact address wins; still ambiguous → ignored.
+    const exact = all.filter((i) => i.creator_email === sender);
+    const pool = exact.length ? exact : all;
+    if (pool.length === 1) return { invitation: pool[0], method: "subject-id" };
+    if (pool.length > 1) return { invitation: null, method: "subject-id", reason: `[${bracket[1]}] matches ${pool.length} conversations for this sender` };
   }
   return { invitation: null, method: "none", reason: "no reply address, thread reference or unambiguous invite ID" };
 }
